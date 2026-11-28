@@ -155,7 +155,10 @@ func NewPasswordCan(can string) (*MrtdPassword, error) {
 }
 
 // Reader drives one document read. Create a Reader per read and configure it
-// before calling ReadDocument. Reads and configuration changes are serialized.
+// before calling ReadDocument. Reads and configuration changes are serialized,
+// so a Reader that a host app accidentally shares across threads (e.g. gomobile
+// bindings called from several Swift or Kotlin dispatch queues) fails safe, with
+// calls queueing up, rather than racing on its fields and corrupting the Go heap.
 type Reader struct {
 	mu sync.Mutex
 
