@@ -64,7 +64,8 @@ type Transceiver interface {
 // ReaderStatus receives progress updates while a document is being read.
 // The phase is one of the STATUS_PHASE_* constants below and dataGroup is the
 // LDS1 data-group number (1..16), which is only set for
-// STATUS_PHASE_READING_DATA_GROUP and 0 for every other phase.
+// STATUS_PHASE_READING_DATA_GROUP and 0 for every other phase. A callback may
+// call LastReadError and RejectedDocument to inspect the last completed read.
 type ReaderStatus interface {
 	Status(phase, dataGroup int)
 }
@@ -153,16 +154,8 @@ func NewPasswordCan(can string) (*MrtdPassword, error) {
 	return &MrtdPassword{password: password.NewPasswordCan(can)}, nil
 }
 
-// Reader is not safe for concurrent use: it is a single-use, single-goroutine
-// object for driving one document read. mu guards the mutable configuration
-// fields (set via SetApduMaxLe/SkipPace/SkipImages/AllowBacFallbackOnPaceError/
-// RequireAuthenticDocument/WithAAChallenge), the result read by RejectedDocument,
-// and serialises ReadDocument, so a
-// Reader that a host app accidentally shares and calls from multiple threads
-// (e.g. gomobile bindings invoked from several Swift/Kotlin dispatch queues)
-// fails safe - calls queue up - rather than racing on these fields
-// and corrupting the Go heap. Callers should still construct a new Reader per
-// read rather than relying on this lock.
+// Reader drives one document read. Create a Reader per read and configure it
+// before calling ReadDocument. Reads and configuration changes are serialized.
 type Reader struct {
 	mu sync.Mutex
 
@@ -175,6 +168,8 @@ type Reader struct {
 	requireAuthenticDocument    bool
 	aaChallenge                 []byte
 
+	// Keep completed results accessible while ReadDocument holds mu during callbacks.
+	resultMu         sync.Mutex
 	rejectedDocument *Document
 	lastReadError    int
 }
@@ -270,7 +265,7 @@ func (r *Reader) RequireAuthenticDocument() {
 	r.requireAuthenticDocument = true
 }
 
-// RejectedDocument returns the Document from the most recent ReadDocument when
+// RejectedDocument returns the Document from the most recent completed ReadDocument when
 // RequireAuthenticDocument rejected it, so a host app can show why (e.g. the
 // trust chain in SummaryJson). It is nil after any other outcome, including a
 // read that failed part way through: such a Document is incomplete, so isn't
@@ -279,16 +274,16 @@ func (r *Reader) RequireAuthenticDocument() {
 // The Document is NOT verifiably authentic: present it only as a rejected
 // document, never as an accepted one.
 func (r *Reader) RejectedDocument() *Document {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.resultMu.Lock()
+	defer r.resultMu.Unlock()
 	return r.rejectedDocument
 }
 
-// LastReadError returns the kind of failure of the most recent ReadDocument, as
+// LastReadError returns the kind of failure of the most recent completed ReadDocument, as
 // one of the READ_ERROR_* constants (READ_ERROR_NONE after a successful read).
 func (r *Reader) LastReadError() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.resultMu.Lock()
+	defer r.resultMu.Unlock()
 	return r.lastReadError
 }
 
@@ -328,11 +323,14 @@ func (r *Reader) ReadDocument(password *MrtdPassword, atr []byte, ats []byte) (d
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.rejectedDocument = nil
-
-	// Deferred before the recover below, so it runs after it and also classifies a recovered panic.
+	// Publish both fields after recovery, before another read can start.
 	defer func() {
-		r.lastReadError = readErrorKind(doc, err)
+		kind := readErrorKind(doc, err)
+		rejected := rejectedDocument(doc, err)
+		r.resultMu.Lock()
+		r.lastReadError = kind
+		r.rejectedDocument = rejected
+		r.resultMu.Unlock()
 	}()
 
 	// Recover at the public API boundary so an unexpected panic does not
@@ -374,12 +372,7 @@ func (r *Reader) ReadDocument(password *MrtdPassword, atr []byte, ats []byte) (d
 		atr,
 		ats,
 	)
-	if err != nil {
-		r.rejectedDocument = rejectedDocument(doc, err)
-		return doc, err
-	}
-
-	return doc, nil
+	return doc, err
 }
 
 func rejectedDocument(doc *Document, err error) *Document {
