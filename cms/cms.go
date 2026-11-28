@@ -138,8 +138,10 @@ type CMSConfig struct {
 	CurveLookup   CurveLookup
 	SigAlgMap     map[string]asn1.ObjectIdentifier
 	ReferenceTime *time.Time
-	// RequireDocumentSigner applies the Document Signer EKU restriction even when
-	// the content type is ambiguous, as with EF.SOD files encoded as CMS id-data.
+	// RequireDocumentSigner applies the Document Signer EKU restriction (no extended key
+	// usage) whatever the content type, including generic CMS id-data as some EF.SOD files
+	// use. Without it the restriction applies only to the LDS Security Object and
+	// CardSecurity content types. PassiveAuth always sets it.
 	RequireDocumentSigner bool
 }
 
