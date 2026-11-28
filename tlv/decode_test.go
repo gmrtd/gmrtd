@@ -44,14 +44,17 @@ func TestDecodeIndefinteLength(t *testing.T) {
 
 func TestDecodeEndOfContentsBoundaries(t *testing.T) {
 	const first, end, sibling = "0101AA", "0000", "0201BB"
-	for _, tc := range []struct{ name, input string }{
-		{"trailing top-level data", first + end + sibling},
-		{"end-of-contents inside definite-length container", "6108" + first + end + sibling},
+	for _, tc := range []struct{ name, input, wantErr string }{
+		{"trailing top-level data", first + end + sibling + sibling, "[Decode] Unexpected remaining-data (6 bytes)"},
+		{"end-of-contents inside definite-length container", "6108" + first + end + sibling, "[decode] Remaining-data not expected (3 bytes)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			nodes, err := Decode(utils.HexToBytes(tc.input))
 			if err == nil || nodes != nil {
 				t.Fatalf("expected trailing-data error and no tree, got tree present=%t, err=%v", nodes != nil, err)
+			}
+			if err.Error() != tc.wantErr {
+				t.Errorf("got %q, want %q", err, tc.wantErr)
 			}
 		})
 	}

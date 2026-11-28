@@ -80,7 +80,7 @@ func decodeConstructedChildren(buf *bytes.Buffer, length TlvLength, depth int, n
 		return nil, fmt.Errorf("[decode] error: %w", err)
 	}
 	if childBuf.Len() > 0 {
-		return nil, fmt.Errorf("[decode] Remaining-data not expected (%x)", childBuf.Bytes())
+		return nil, fmt.Errorf("[decode] Remaining-data not expected (%d bytes)", childBuf.Len())
 	}
 
 	return children, nil
@@ -100,7 +100,7 @@ func Decode(data []byte) (nodes *TlvNodes, err error) {
 	}
 
 	if buf.Len() > 0 {
-		return nil, fmt.Errorf("[Decode] Unexpected remaining-data (%x)", buf.Bytes())
+		return nil, fmt.Errorf("[Decode] Unexpected remaining-data (%d bytes)", buf.Len())
 	}
 
 	return nodes, nil
