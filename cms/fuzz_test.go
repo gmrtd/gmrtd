@@ -27,6 +27,17 @@ var fuzzEcSpkiBytes = utils.HexToBytes("3076301006072a8648ce3d020106052b81040020
 // RSA SubjectPublicKeyInfo, reused from TestEcCurveWithConfigNonECKey
 var fuzzRsaSpkiBytes = utils.HexToBytes("30820122300d06092a864886f70d01010105000382010f003082010a0282010100c2c4a860236d3c9096a076d6ba5107e0f7bd81e1ba916f7375724bd2b0b0b63956813715a3457ab0458b71fb35a45b27f9ef7ac3e579dea45dfbfd07819ed6b7021aa5336c58442aadd96ca9ee9d32473e9d9278562b4d10258ade6a98fb1c7cfdc3b3716ef5dec58cf73b359f389599b4b5865a9863519eb001c324387da755450db341309360e3807c0565b8e2c44fbd5e6e8d04d006d7ee768b8e8436082a90fa0e837f32f46087ab4a0d9be28aa7da1794ceb0172a7f50ed20f6df641efbcbfd2aac89775c761a7310093c671c977fa18b0d6e01fb25f7a432b42c65359784c689205719c1cf6e3a65dae2da434c326dde81bb6ffffbdbf6de5c16bba7490203010001")
 
+func FuzzParsePSSParameters(f *testing.F) {
+	f.Add(utils.HexToBytes(apRsaPssParams))
+	f.Add([]byte{0x30, 0x00})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		hash, opts, err := parsePSSParameters(DefaultAsn1Parser{}, data)
+		if err == nil && (len(hash) == 0 || opts == nil || opts.SaltLength <= 0) {
+			t.Fatal("accepted PSS parameters without a hash and an exact salt length")
+		}
+	})
+}
+
 func FuzzParseSignedData(f *testing.F) {
 	f.Add([]byte(nil))
 	f.Add([]byte{0xff, 0x00})

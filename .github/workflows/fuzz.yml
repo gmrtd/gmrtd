@@ -91,6 +91,8 @@ jobs:
           - pkg: ./cms
             name: FuzzParseSignedData
           - pkg: ./cms
+            name: FuzzParsePSSParameters
+          - pkg: ./cms
             name: FuzzParseCertificates
           - pkg: ./cms
             name: FuzzCertificateInfo

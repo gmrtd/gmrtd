@@ -982,8 +982,8 @@ RFC 5280            PKIX Certificate and CRL Profile            May 2008
 // checks are skipped if neither supplies a time.
 func (si *SignerInfo) VerifyWithConfig(config *CMSConfig, sd *SignedData, trustedCerts CertPool) (certChain [][]byte, err error) {
 	var dataToHash []byte
-	var digestAlg *asn1.ObjectIdentifier
-	var signatureAlg *asn1.ObjectIdentifier
+	var digestAlg *AlgorithmIdentifier
+	var signatureAlg *AlgorithmIdentifier
 	var signature []byte
 
 	/*
@@ -1008,12 +1008,12 @@ func (si *SignerInfo) VerifyWithConfig(config *CMSConfig, sd *SignedData, truste
 	}
 
 	var digest []byte
-	digest, err = signerConfig.Hasher.CryptoHashByOid(*digestAlg, dataToHash)
+	digest, err = signerConfig.Hasher.CryptoHashByOid(digestAlg.Algorithm, dataToHash)
 	if err != nil {
 		return nil, fmt.Errorf("[Verify] CryptoHashByOid error: %w", err)
 	}
 
-	slog.Debug("Verify", "digestAlg", digestAlg.String(), "digest", utils.BytesToHex(digest))
+	slog.Debug("Verify", "digestAlg", digestAlg.Algorithm.String(), "digest", utils.BytesToHex(digest))
 
 	cert, err := si.selectCertificate(sd)
 	if err != nil {
@@ -1034,7 +1034,11 @@ func (si *SignerInfo) VerifyWithConfig(config *CMSConfig, sd *SignedData, truste
 	/*
 	* Verify the SignedInfo signature (against the PublicKey in the Certificate)
 	 */
-	err = VerifySignature(cert.TbsCertificate.SubjectPublicKeyInfo.FullBytes, *digestAlg, digest, *signatureAlg, signature)
+	verifier, err := signatureAlg.signatureVerifier(config, digestAlg)
+	if err != nil {
+		return nil, fmt.Errorf("[Verify] signature algorithm: %w", err)
+	}
+	err = verifier.verify(cert.TbsCertificate.SubjectPublicKeyInfo.FullBytes, digest, signature)
 	if err != nil {
 		return nil, fmt.Errorf("[Verify] VerifySignature error: %w", err)
 	}
@@ -1123,7 +1127,7 @@ func (si *SignerInfo) Verify(sd *SignedData, trustedCerts CertPool) (certChain [
 }
 
 // prepareVerificationData extracts and validates authenticated attributes
-func (si *SignerInfo) prepareVerificationData(config *CMSConfig, sd *SignedData) (dataToHash []byte, digestAlg, signatureAlg *asn1.ObjectIdentifier, signature []byte, err error) {
+func (si *SignerInfo) prepareVerificationData(config *CMSConfig, sd *SignedData) (dataToHash []byte, digestAlg, signatureAlg *AlgorithmIdentifier, signature []byte, err error) {
 	if len(si.AuthenticatedAttributes) < 1 {
 		return nil, nil, nil, nil, fmt.Errorf("[prepareVerificationData] SignedInfo without AuthenticatedAttributes is NOT supported")
 	}
@@ -1174,8 +1178,8 @@ func (si *SignerInfo) prepareVerificationData(config *CMSConfig, sd *SignedData)
 	}
 
 	dataToHash = si.AuthenticatedAttributes.SetOfAsnBytes()
-	digestAlg = &(si.DigestAlgorithm.Algorithm)
-	signatureAlg = &(si.DigestEncryptionAlgorithm.Algorithm)
+	digestAlg = &si.DigestAlgorithm
+	signatureAlg = &si.DigestEncryptionAlgorithm
 	signature = si.EncryptedDigest
 
 	return dataToHash, digestAlg, signatureAlg, signature, nil
@@ -1315,15 +1319,19 @@ func (cert *Certificate) VerifyWithConfig(config *CMSConfig, trustedCerts CertPo
 	}
 
 	// determine the digest-alg for the cert
-	var certDigestAlg *asn1.ObjectIdentifier
-	certDigestAlg, err = cert.SignatureAlgorithm.DetermineDigestAlgFromSigAlgWithConfig(config)
+	if cert.SignatureAlgorithm.Algorithm.Equal(oid.OidRsaSsaPss) || cert.TbsCertificate.Signature.Algorithm.Equal(oid.OidRsaSsaPss) {
+		if !algorithmIdentifiersEqual(cert.SignatureAlgorithm, cert.TbsCertificate.Signature) {
+			return nil, fmt.Errorf("[Certificate.Verify] RSA-PSS signature algorithm differs from TBSCertificate")
+		}
+	}
+	verifier, err := cert.SignatureAlgorithm.signatureVerifier(config, nil)
 	if err != nil {
 		return certChain, fmt.Errorf("[Certificate.Verify] unable to determine digest-alg from signature-alg: %w", err)
 	}
 
 	// calculate the cert digest
 	var certDigest []byte
-	certDigest, err = config.Hasher.CryptoHashByOid(*certDigestAlg, cert.TbsCertificate.Raw)
+	certDigest, err = config.Hasher.CryptoHashByOid(verifier.digestAlg, cert.TbsCertificate.Raw)
 	if err != nil {
 		return nil, fmt.Errorf("[Certificate.Verify] CryptoHashByOid error: %w", err)
 	}
@@ -1341,7 +1349,7 @@ func (cert *Certificate) VerifyWithConfig(config *CMSConfig, trustedCerts CertPo
 
 	// test each parent cert until we find one that passes all checks
 	for i := range parentCerts {
-		if verifyParentCandidate(config, cert, &parentCerts[i], i, certDigestAlg, certDigest) != nil {
+		if verifyParentCandidate(config, cert, &parentCerts[i], i, verifier, certDigest) != nil {
 			continue
 		}
 
@@ -1358,7 +1366,7 @@ func (cert *Certificate) VerifyWithConfig(config *CMSConfig, trustedCerts CertPo
 // pathLen, keyUsage, EKU), within its validity period, and the actual signer of cert.
 // Rejection is logged at Warn when it indicates likely cert misconfiguration, or at
 // Debug for benign non-matches (e.g. trying alternate candidates from cross-signing).
-func verifyParentCandidate(config *CMSConfig, cert *Certificate, parent *Certificate, idx int, certDigestAlg *asn1.ObjectIdentifier, certDigest []byte) error {
+func verifyParentCandidate(config *CMSConfig, cert *Certificate, parent *Certificate, idx int, verifier signatureVerifier, certDigest []byte) error {
 	// reject parent with unrecognized critical extensions
 	if unrecognized := parent.TbsCertificate.Extensions.UnrecognizedCriticalExtensions(); len(unrecognized) > 0 {
 		slog.Warn("Certificate.Verify - skipping parent cert with unrecognized critical extension", "idx", idx, "oid", unrecognized[0].ObjectId)
@@ -1416,7 +1424,7 @@ func verifyParentCandidate(config *CMSConfig, cert *Certificate, parent *Certifi
 	}
 
 	// verify the cryptographic signature
-	if tmpErr := VerifySignature(parent.TbsCertificate.SubjectPublicKeyInfo.FullBytes, *certDigestAlg, certDigest, cert.SignatureAlgorithm.Algorithm, cert.SignatureValue.Bytes); tmpErr != nil {
+	if tmpErr := verifier.verify(parent.TbsCertificate.SubjectPublicKeyInfo.FullBytes, certDigest, cert.SignatureValue.Bytes); tmpErr != nil {
 		slog.Debug("Certificate.Verify - skipping parent cert as it failed to verify the signature", "idx", idx)
 		return fmt.Errorf("signature verification failed: %w", tmpErr)
 	}
@@ -1832,12 +1840,10 @@ RSASSA-PSS-params ::= SEQUENCE {
       }
 */
 
-// RsaSsaPssParams is the RSASSA-PSS-params structure (RFC 4055 / PKCS #1). It is used only to
-// read the hash algorithm; hashAlgorithm and maskGenAlgorithm must be present for parsing
-// to succeed, even though the ASN.1 gives them defaults.
+// RsaSsaPssParams contains the optional encoded fields of RSASSA-PSS-params (RFC 4055).
 type RsaSsaPssParams struct {
-	HashAlgorithm    AlgorithmIdentifier `asn1:"explicit,tag:0" json:"hashAlgorithm"`
-	MaskGenAlgorithm AlgorithmIdentifier `asn1:"explicit,tag:1" json:"maskGenAlgorithm"`
+	HashAlgorithm    AlgorithmIdentifier `asn1:"explicit,optional,tag:0" json:"hashAlgorithm"`
+	MaskGenAlgorithm AlgorithmIdentifier `asn1:"explicit,optional,tag:1" json:"maskGenAlgorithm"`
 	SaltLength       *big.Int            `asn1:"explicit,optional,tag:2" json:"saltLength"`
 	TrailerField     *big.Int            `asn1:"explicit,optional,tag:3" json:"trailerField"`
 }
@@ -1845,34 +1851,11 @@ type RsaSsaPssParams struct {
 // determines the digest algorithm from the provided signature algorithm
 // e.g. OidSha512WithRSAEncryption -> OidHashAlgorithmSHA512
 func (signature AlgorithmIdentifier) DetermineDigestAlgFromSigAlgWithConfig(config *CMSConfig) (*asn1.ObjectIdentifier, error) {
-	var digestAlg asn1.ObjectIdentifier
-
-	if signature.Algorithm.Equal(oid.OidRsaSsaPss) {
-		/*
-		* special handling for RSA-PSS
-		 */
-		var tmpParams RsaSsaPssParams
-
-		err := config.Parser.ParseAsn1(signature.Parameters.FullBytes, false, &tmpParams)
-		if err != nil {
-			return nil, fmt.Errorf("(AlgorithmIdentifier.DetermineDigestAlg) error: %w", err)
-		}
-
-		digestAlg = tmpParams.HashAlgorithm.Algorithm
-	} else {
-		/*
-		* regular OID lookup for others
-		 */
-		var ok bool
-
-		digestAlg, ok = config.SigAlgMap[signature.Algorithm.String()]
-
-		if !ok {
-			return nil, fmt.Errorf("(AlgorithmIdentifier.DetermineDigestAlg) unable to resolve digest algorithm from signature algorithm (sig-oid: %s)", signature.Algorithm.String())
-		}
+	verifier, err := signature.signatureVerifier(config, nil)
+	if err != nil {
+		return nil, err
 	}
-
-	return &digestAlg, nil
+	return &verifier.digestAlg, nil
 }
 
 // DetermineDigestAlgFromSigAlg is DetermineDigestAlgFromSigAlgWithConfig with

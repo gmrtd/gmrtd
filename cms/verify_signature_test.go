@@ -486,6 +486,7 @@ func TestVerifyRSAPSSSignatureDecodeRSAPublicKeyError(t *testing.T) {
 		asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 1},
 		[]byte("digest"),
 		[]byte("sig"),
+		nil,
 	)
 	if err == nil {
 		t.Fatal("expected error, got nil")
@@ -520,6 +521,7 @@ func TestVerifyRSAPSSSignatureCryptoHashOidToAlgError(t *testing.T) {
 		digestAlg,
 		[]byte("digest"),
 		[]byte("sig"),
+		nil,
 	)
 	if err == nil {
 		t.Fatal("expected error, got nil")
@@ -559,6 +561,7 @@ func TestVerifyRSAPSSSignatureCryptoHashOidToAlgErrorDoesNotCallVerifier(t *test
 		asn1.ObjectIdentifier{9, 9, 9},
 		[]byte("digest"),
 		[]byte("sig"),
+		nil,
 	)
 	if err == nil {
 		t.Fatal("expected error, got nil")

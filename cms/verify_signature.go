@@ -25,8 +25,48 @@ var (
 	decodeRSAPublicKeyFn             = decodeRSAPublicKey
 )
 
-// VerifySignature verifies a signature using the supplied public key info and signature algorithm.
+// VerifySignature verifies a signature given bare algorithm OIDs. For RSA-PSS it
+// detects the salt length. SignedData.Verify and Certificate.Verify additionally
+// enforce the parameters encoded in the signature AlgorithmIdentifier.
 func VerifySignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, digest []byte, sigAlg asn1.ObjectIdentifier, sig []byte) error {
+	return signatureVerifier{sigAlg: sigAlg, digestAlg: digestAlg}.verify(pubKeyInfo, digest, sig)
+}
+
+type signatureVerifier struct {
+	sigAlg     asn1.ObjectIdentifier
+	digestAlg  asn1.ObjectIdentifier
+	pssOptions *rsa.PSSOptions
+}
+
+// CMS supplies a separate digest identifier. For certificates the signature
+// algorithm itself identifies the digest used to hash the TBSCertificate.
+func (sig AlgorithmIdentifier) signatureVerifier(config *CMSConfig, cmsDigest *AlgorithmIdentifier) (signatureVerifier, error) {
+	v := signatureVerifier{sigAlg: sig.Algorithm}
+	if sig.Algorithm.Equal(oid.OidRsaSsaPss) {
+		var err error
+		v.digestAlg, v.pssOptions, err = parsePSSParameters(config.Parser, sig.Parameters.FullBytes)
+		if err != nil {
+			return v, err
+		}
+		if cmsDigest != nil && (!cmsDigest.Algorithm.Equal(v.digestAlg) || !nullOrAbsent(cmsDigest.Parameters)) {
+			return v, fmt.Errorf("RSA-PSS hash differs from CMS digest algorithm")
+		}
+		return v, nil
+	}
+	if cmsDigest != nil {
+		v.digestAlg = cmsDigest.Algorithm
+		return v, nil
+	}
+	var ok bool
+	v.digestAlg, ok = config.SigAlgMap[sig.Algorithm.String()]
+	if !ok {
+		return v, fmt.Errorf("(AlgorithmIdentifier.DetermineDigestAlg) unable to resolve digest algorithm from signature algorithm (sig-oid: %s)", sig.Algorithm)
+	}
+	return v, nil
+}
+
+func (v signatureVerifier) verify(pubKeyInfo, digest, sig []byte) error {
+	sigAlg, digestAlg := v.sigAlg, v.digestAlg
 	slog.Debug(
 		"VerifySignature",
 		"pubKeyInfo", utils.BytesToHex(pubKeyInfo),
@@ -44,7 +84,7 @@ func VerifySignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, digest 
 		return verifyRSAPKCS1Signature(pubKeyInfo, digestAlg, digest, sig)
 
 	case isRSAPSSSignatureAlgorithm(sigAlg):
-		return verifyRSAPSSSignature(pubKeyInfo, digestAlg, digest, sig)
+		return verifyRSAPSSSignature(pubKeyInfo, digestAlg, digest, sig, v.pssOptions)
 
 	default:
 		return fmt.Errorf("[VerifySignature] Unsupported sigAlg: %s", sigAlg.String())
@@ -107,7 +147,7 @@ func verifyRSAPKCS1Signature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier,
 	return nil
 }
 
-func verifyRSAPSSSignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, digest, sig []byte) error {
+func verifyRSAPSSSignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, digest, sig []byte, opts *rsa.PSSOptions) error {
 	rsaPubKey, err := decodeRSAPublicKeyFn(pubKeyInfo)
 	if err != nil {
 		return fmt.Errorf("[verifyRSAPSSSignature] decodeRSAPublicKey error: %w", err)
@@ -118,7 +158,11 @@ func verifyRSAPSSSignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, d
 		return fmt.Errorf("[verifyRSAPSSSignature] cryptoHashOidToAlg error: %w", err)
 	}
 
-	if err := rsaVerifyPSSFn(rsaPubKey, hashAlg, digest, sig, nil); err != nil {
+	// RFC 8017 §9.1.2 bounds the salt by the encoded message length.
+	if opts != nil && opts.SaltLength > (rsaPubKey.N.BitLen()+6)/8-hashAlg.Size()-2 {
+		return fmt.Errorf("[verifyRSAPSSSignature] salt length exceeds the RSA key's capacity")
+	}
+	if err := rsaVerifyPSSFn(rsaPubKey, hashAlg, digest, sig, opts); err != nil {
 		return fmt.Errorf("[verifyRSAPSSSignature] rsaVerifyPSS error: %w", err)
 	}
 
