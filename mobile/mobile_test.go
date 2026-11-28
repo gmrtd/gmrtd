@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gmrtd/gmrtd/cms"
 	"github.com/gmrtd/gmrtd/document"
@@ -514,6 +515,50 @@ func TestReadDocumentReportsStatus(t *testing.T) {
 	exp := [][2]int{{STATUS_PHASE_CONNECTING, 0}, {STATUS_PHASE_READING_CARD_ACCESS, 0}}
 	if act := status.Recorded(); !reflect.DeepEqual(act, exp) {
 		t.Errorf("recorded statuses differ to expected (act:%v) (exp:%v)", act, exp)
+	}
+}
+
+type resultCheckingStatus struct {
+	reader   *Reader
+	kind     int
+	rejected *Document
+}
+
+func (s *resultCheckingStatus) Status(phase, dataGroup int) {
+	s.kind = s.reader.LastReadError()
+	s.rejected = s.reader.RejectedDocument()
+}
+
+func TestStatusCallbackCanReadPreviousResult(t *testing.T) {
+	status := &resultCheckingStatus{}
+	r := NewReader(status, &iso7816.StaticTransceiver{})
+	status.reader = r
+	previous := &Document{}
+	r.lastReadError = READ_ERROR_DOCUMENT_NOT_AUTHENTIC
+	r.rejectedDocument = previous
+
+	pass, err := NewPasswordCan("123456")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := r.ReadDocument(pass, nil, nil)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("expected the static transceiver read to fail")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("read did not return while the status callback inspected its result")
+	}
+	if status.kind != READ_ERROR_DOCUMENT_NOT_AUTHENTIC || status.rejected != previous {
+		t.Fatal("callback did not observe the previous completed read")
+	}
+	if r.LastReadError() != READ_ERROR_OTHER || r.RejectedDocument() != nil {
+		t.Fatal("expected the completed read to replace the previous rejection")
 	}
 }
 
