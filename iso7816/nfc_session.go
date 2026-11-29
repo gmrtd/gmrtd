@@ -348,7 +348,7 @@ func (nfc *NfcSession) SelectAid(aid []byte) (selected bool, err error) {
 func (nfc *NfcSession) ReadBinaryFromOffset(offset, length int) ([]byte, error) {
 	slog.Debug("ReadBinaryFromOffset", "offset", offset, "length", length)
 
-	capdu, err := readBinaryCommand(offset, length, nfc.maxLe)
+	capdu, err := nfc.readBinaryCommand(offset, length)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (nfc *NfcSession) ReadBinaryFromOffset(offset, length int) ([]byte, error) 
 	return rapdu.Data, nil
 }
 
-func readBinaryCommand(offset, length, maxLe int) (*CApdu, error) {
+func (nfc *NfcSession) readBinaryCommand(offset, length int) (*CApdu, error) {
 	if offset < 0 || length < 1 || length > 65536 {
 		return nil, fmt.Errorf("[ReadBinaryFromOffset] invalid offset %d or length %d", offset, length)
 	}
@@ -380,14 +380,18 @@ func readBinaryCommand(offset, length, maxLe int) (*CApdu, error) {
 		le := min(length, firstExtendedOffset-offset)
 		return NewCApdu(0, INS_READ_BINARY, byte(offset>>8), byte(offset), nil, le), nil
 	}
-	if maxLe < 3 {
-		return nil, fmt.Errorf("[ReadBinaryFromOffset] Le %d cannot hold a nonempty DO53", maxLe)
+	if nfc.maxLe < 3 {
+		return nil, fmt.Errorf("[ReadBinaryFromOffset] Le %d cannot hold a nonempty DO53", nfc.maxLe)
 	}
 	// Le includes the DO53 tag and BER length, even for the final partial chunk.
-	le := min(length+1+len(tlv.TlvLength(length).Encode()), maxLe, 65536)
+	le := min(length+1+len(tlv.TlvLength(length).Encode()), nfc.maxLe, 65536)
 	offsetBytes := bytes.TrimLeft(utils.UInt64ToBytes(uint64(offset)), "\x00")
 	commandData := tlv.NewTlvSimpleNode(0x54, offsetBytes).Encode()
-	return NewCApdu(0, INS_READ_BINARY_ODD, 0, 0, commandData, le), nil
+	cmd := NewCApdu(0, INS_READ_BINARY_ODD, 0, 0, commandData, le)
+	if nfc.sm != nil {
+		cmd.le = min(le, maxOddReadPlaintext(calcSmLe(cmd)))
+	}
+	return cmd, nil
 }
 
 // returns: file contents OR nil if file not found

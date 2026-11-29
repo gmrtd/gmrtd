@@ -2,6 +2,7 @@ package iso7816
 
 import (
 	"bytes"
+	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
 	"encoding/binary"
@@ -282,6 +283,15 @@ func calcSmLe(cApdu *CApdu) int {
 	}
 
 	return smLe
+}
+
+// maxOddReadPlaintext bounds the entire DO53 carried inside encrypted DO85.
+func maxOddReadPlaintext(outerLe int) int {
+	space := outerLe - 4 - 10                       // DO99 status and DO8E MAC
+	space -= 1 + len(tlv.TlvLength(space).Encode()) // DO85 tag and BER length
+	// AES is the larger supported block size. Leave room for the mandatory
+	// padding byte even when the plaintext would fill the last block.
+	return space/aes.BlockSize*aes.BlockSize - 1
 }
 
 // Encode increments the SSC and returns cApdu protected with secure messaging: data
