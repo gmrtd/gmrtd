@@ -339,6 +339,9 @@ func (nfc *NfcSession) SelectAid(aid []byte) (selected bool, err error) {
 }
 
 // ReadBinaryFromOffset reads up to length file bytes from the selected EF.
+// At offsets of 32,768 bytes and above, it uses extended offset addressing
+// (READ BINARY B1 with the offset in DO54, per ICAO Doc 9303-10 §3.6.6).
+// B1 can use a short Le even at a large offset.
 // It can return a short chunk at the offset boundary or to fit the response in Le.
 func (nfc *NfcSession) ReadBinaryFromOffset(offset, length int) ([]byte, error) {
 	slog.Debug("ReadBinaryFromOffset", "offset", offset, "length", length)
