@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.11.4](https://github.com/gmrtd/gmrtd/compare/v1.11.3...v1.11.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* allow mobile status callbacks to read completed results ([#642](https://github.com/gmrtd/gmrtd/issues/642)) ([2b2365e](https://github.com/gmrtd/gmrtd/commit/2b2365ef3ea47e4f8c7747601c08b97932109f80))
+* enforce RSA-PSS signature parameters in CMS and certificates ([#640](https://github.com/gmrtd/gmrtd/issues/640)) ([83adcc1](https://github.com/gmrtd/gmrtd/commit/83adcc1233689fa35da614cfd49a7105ebecb110))
+* omit trailing TLV payloads from decoder errors ([#641](https://github.com/gmrtd/gmrtd/issues/641)) ([60d4843](https://github.com/gmrtd/gmrtd/commit/60d484392a06de260676672e4f0d4450868f1864))
+* reject Document Signer certificates that carry an extended key usage ([#638](https://github.com/gmrtd/gmrtd/issues/638)) ([6535911](https://github.com/gmrtd/gmrtd/commit/65359111bb0f58ee06f4c23db87e9d4f6a9980b4))
+* use extended offsets for large LDS file reads ([#643](https://github.com/gmrtd/gmrtd/issues/643)) ([41862d7](https://github.com/gmrtd/gmrtd/commit/41862d739de8902911171339f81a0ceeba0ab221))
+
 ## [1.11.3](https://github.com/gmrtd/gmrtd/compare/v1.11.2...v1.11.3) (2026-11-28)
 
 
