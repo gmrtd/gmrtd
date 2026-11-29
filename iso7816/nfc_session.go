@@ -45,6 +45,8 @@ const authShortLe = 256
 // must restart the protocol (from MSE:Set AT) instead - see pace.DoPACE / chipauth.
 var ErrExtendedLeRejected = errors.New("chip rejected extended Le (6700)")
 
+// firstExtendedOffset is the first file offset that requires extended offset addressing.
+// READ BINARY B0 has a 15-bit offset because the high bit of P1 selects short EF addressing.
 const firstExtendedOffset = 0x8000
 
 // TODO - review and align with 9303 p10.. 3.6 Command Formats and Parameter Options (LDS1 and LDS2)
