@@ -628,6 +628,140 @@ func TestReadBinaryFromOffsetNoRspErr(t *testing.T) {
 	}
 }
 
+func TestReadBinaryOffsetEncoding(t *testing.T) {
+	for _, tc := range []struct {
+		offset, length, maxLe   int
+		command, response, want string
+	}{
+		{0x7fff, 2, 256, "00b07fff01", "ab9000", "ab"},
+		{0x8000, 2, 256, "00b10000045402800004", "5302abcd9000", "abcd"},
+		{0xffff, 127, 256, "00b10000045402ffff81", "5301ab9000", "ab"},
+		{0x10000, 128, 256, "00b1000005540301000083", "5301cd9000", "cd"},
+		{0x8000, 256, 512, "00b10000000004540280000104", "5301ab9000", "ab"},
+		{0x8000, 65536, 65536, "00b10000000004540280000000", "5301ab9000", "ab"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			var chip MockTransceiver
+			chip.AddReqRsp(tc.command, tc.response)
+			nfc := NewNfcSession(&chip)
+			nfc.SetMaxLe(tc.maxLe)
+			got, err := nfc.ReadBinaryFromOffset(tc.offset, tc.length)
+			if err != nil || !bytes.Equal(got, utils.HexToBytes(tc.want)) {
+				t.Fatalf("got %x, error %v; want %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestReadBinaryInvalidParameters(t *testing.T) {
+	for _, tc := range []struct{ offset, length, maxLe int }{
+		{-1, 1, 256}, {0, 0, 256}, {0, 65537, 256}, {0x8000, 1, 2},
+	} {
+		nfc := NewNfcSession(nil) // invalid parameters must fail before transport
+		nfc.SetMaxLe(tc.maxLe)
+		if _, err := nfc.ReadBinaryFromOffset(tc.offset, tc.length); err == nil {
+			t.Errorf("accepted invalid read parameters %+v", tc)
+		}
+	}
+}
+
+func TestReadBinaryOddRejectsInvalidResponses(t *testing.T) {
+	for _, response := range []string{
+		"6b00", "9000", "5401ab9000", "5302ab9000", "5300ff9000", "5303abcdef9000",
+	} {
+		nfc := NewNfcSession(&StaticTransceiver{utils.HexToBytes(response)})
+		if got, err := nfc.ReadBinaryFromOffset(0x8000, 2); err == nil || got != nil {
+			t.Errorf("response %s: got %x, error %v", response, got, err)
+		}
+	}
+}
+
+func newAESOddReadSession(t *testing.T, chip Transceiver) *NfcSession {
+	t.Helper()
+	sm, err := NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("cc86415f2ed7e8fd663b754265695ae1"), utils.HexToBytes("581e84b8ee06c4d3eee30461498d7fb3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sm.SetSSC(utils.HexToBytes("000000000000000000000000000000ba")); err != nil {
+		t.Fatal(err)
+	}
+	nfc := NewNfcSession(chip)
+	nfc.SetSecureMessaging(sm)
+	return nfc
+}
+
+func TestReadBinaryOddWithSecureMessaging(t *testing.T) {
+	// Existing odd READ BINARY vector from the secure messaging tests.
+	var chip MockTransceiver
+	chip.AddReqRsp("0cb100001f8510c5a336d85279c04670501af40e8b245d9701048e0813eb22fa6bd4c35e00",
+		"85102f658f0cbdc82a464ce0da4923f24a89990290008e0816472f37efb08a559000")
+	nfc := newAESOddReadSession(t, &chip)
+	got, err := nfc.ReadBinaryFromOffset(0x8000, 2)
+	if err != nil || !bytes.Equal(got, utils.HexToBytes("abcd")) {
+		t.Fatalf("expected decrypted file bytes abcd, got %x, error %v", got, err)
+	}
+}
+
+func TestReadFileRemainderWithShortProtectedResponses(t *testing.T) {
+	// OpenSSL AES-CBC/CMAC vectors for the final 221 file bytes. The first
+	// response carries 220 bytes; the second starts at offset 0x80dc.
+	var chip MockTransceiver
+	chip.AddReqRsp("0cb100001f8510c5a336d85279c04670501af40e8b245d9701df8e08aaa1675e7d1c34e700",
+		"8581e0db6d1dabf1a85b9360592f497ebeea17474f190655a5254bbb11d21c294092f5e546c5f183c1a55ba363a460f2069ff86a93d2298f3e677db33eaeddd37edcf72e62704c5f899a3fdc318b6bf3a49f130e16511811909a3cb16f308c498f3b06344bf5fad4116ff6312c638d69572a990d40dbc4d2177dfced9e4c387d52b4afae268e9307a9e984615568634eefdf3b78e8e48413fcf1c9a8950b447eba92f9d1df154f7d6788640cc43140e2beb871479be8e112ec2f2175228c4ad90127dc84f917668fb5a7676bfd7f9dc9979ef4a52ac1a0b94a3da4f089aa0fd12611e2990290008e08a0d0fa31a1be32b29000")
+	chip.AddReqRsp("0cb100001f8510033c145cf7ebcf7793f1509fd60b87d79701038e08214873b420f92fe800",
+		"8510901daaf70658cad95303a4cfe7e0c97c990290008e08c945029eaaa8ac189000")
+	nfc := newAESOddReadSession(t, &chip)
+	nfc.SetMaxLe(4096)
+	file := bytes.NewBuffer(make([]byte, 0x8000))
+	want := make([]byte, 221)
+	for i := range want {
+		want[i] = byte(i)
+	}
+	if err := nfc.readFileRemainder(file, file.Len()+len(want)); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(file.Bytes()[0x8000:], want) {
+		t.Fatal("protected reads did not reconstruct the file tail")
+	}
+}
+
+func TestProtectedOddReadExtendedLe(t *testing.T) {
+	nfc := newAESOddReadSession(t, nil)
+	nfc.SetMaxLe(65536)
+	for _, tc := range []struct{ length, wantLe int }{{254, 257}, {65536, 65503}} {
+		cmd, err := nfc.readBinaryCommand(0x8000, tc.length)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cmd.le != tc.wantLe || calcSmLe(cmd) != 65536 {
+			t.Errorf("request for %d bytes: inner Le %d, outer Le %d", tc.length, cmd.le, calcSmLe(cmd))
+		}
+	}
+}
+
+func TestReadFileAcrossExtendedOffset(t *testing.T) {
+	file := make([]byte, 0x8000+300)
+	copy(file, utils.HexToBytes("75828128")) // DG2 tag and a 33,064-byte body
+	for i := 4; i < len(file); i++ {
+		file[i] = byte(i ^ (i >> 8))
+	}
+	var chip MockTransceiver
+	chip.AddReqRsp("00a4020c020102", "9000")
+	chip.AddReqRsp("00b0000004", utils.BytesToHex(file[:4])+"9000")
+	for offset := 4; offset < 0x8000; {
+		n := min(256, 0x8000-offset)
+		chip.AddReqRsp(fmt.Sprintf("00b0%04x%02x", offset, byte(n)), utils.BytesToHex(file[offset:offset+n])+"9000")
+		offset += n
+	}
+	// A short Le of 256 holds a three-byte DO53 header and 253 file bytes.
+	chip.AddReqRsp("00b10000045402800000", "5381fd"+utils.BytesToHex(file[0x8000:0x80fd])+"9000")
+	chip.AddReqRsp("00b1000004540280fd31", "532f"+utils.BytesToHex(file[0x80fd:])+"9000")
+	got, err := NewNfcSession(&chip).ReadFile(0x0102)
+	if err != nil || !bytes.Equal(got, file) {
+		t.Fatalf("file differs after boundary read: got %d bytes, error %v", len(got), err)
+	}
+}
+
 func TestReadBinaryFromOffsetCardDeadErr(t *testing.T) {
 	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("6FFF")}) // NB 6FFF = Card Dead
 

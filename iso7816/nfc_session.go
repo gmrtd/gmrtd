@@ -19,6 +19,7 @@ const (
 	INS_INTERNAL_AUTHENTICATE = byte(0x88)
 	INS_SELECT                = byte(0xA4)
 	INS_READ_BINARY           = byte(0xB0)
+	INS_READ_BINARY_ODD       = byte(0xB1)
 )
 
 // default to 65,535 maximum file (TLV) size
@@ -44,11 +45,9 @@ const authShortLe = 256
 // must restart the protocol (from MSE:Set AT) instead - see pace.DoPACE / chipauth.
 var ErrExtendedLeRejected = errors.New("chip rejected extended Le (6700)")
 
-// TODO - extended length support? odd INS read-binary can support larger offset.. and potentially avoid SELECT FILE
-//
-// 3.5.2 READ BINARY
-// The support of the READ BINARY command with an odd INS byte by an eMRTD is CONDITIONAL. The eMRTD
-// SHALL support this command variant if it supports data groups with 32 768 bytes or more.
+// firstExtendedOffset is the first file offset that requires extended offset addressing.
+// READ BINARY B0 has a 15-bit offset because the high bit of P1 selects short EF addressing.
+const firstExtendedOffset = 0x8000
 
 // TODO - review and align with 9303 p10.. 3.6 Command Formats and Parameter Options (LDS1 and LDS2)
 
@@ -341,11 +340,18 @@ func (nfc *NfcSession) SelectAid(aid []byte) (selected bool, err error) {
 	return true, nil
 }
 
-// NB may not return requested length
+// ReadBinaryFromOffset reads up to length file bytes from the selected EF.
+// At offsets of 32,768 bytes and above, it uses extended offset addressing
+// (READ BINARY B1 with the offset in DO54, per ICAO Doc 9303-10 §3.6.6).
+// B1 can use a short Le even at a large offset.
+// It can return a short chunk at the offset boundary or to fit the response in Le.
 func (nfc *NfcSession) ReadBinaryFromOffset(offset, length int) ([]byte, error) {
 	slog.Debug("ReadBinaryFromOffset", "offset", offset, "length", length)
 
-	var capdu *CApdu = NewCApdu(0x00, INS_READ_BINARY, byte(offset/256), byte(offset%256), nil, length)
+	capdu, err := nfc.readBinaryCommand(offset, length)
+	if err != nil {
+		return nil, err
+	}
 
 	rapdu, err := nfc.DoAPDU(capdu, fmt.Sprintf("Read Binary (offset:%d, length:%d)", offset, length))
 	if err != nil {
@@ -356,12 +362,36 @@ func (nfc *NfcSession) ReadBinaryFromOffset(offset, length int) ([]byte, error) 
 		return nil, fmt.Errorf("[ReadBinaryFromOffset] Invalid status (offset:%d,length:%d):%X", offset, length, rapdu.Status)
 	}
 
-	if len(rapdu.Data) > length {
-		// more data than requested, possible abuse
-		return nil, fmt.Errorf("[ReadBinaryFromOffset] More data than requested (act:%1d, req:%1d)", len(rapdu.Data), length)
+	if len(rapdu.Data) > capdu.le {
+		return nil, fmt.Errorf("[ReadBinaryFromOffset] More data than requested (act:%d, req:%d)", len(rapdu.Data), capdu.le)
 	}
-
+	if capdu.ins == INS_READ_BINARY_ODD {
+		return tlv.UnwrapTag(0x53, rapdu.Data)
+	}
 	return rapdu.Data, nil
+}
+
+func (nfc *NfcSession) readBinaryCommand(offset, length int) (*CApdu, error) {
+	if offset < 0 || length < 1 || length > 65536 {
+		return nil, fmt.Errorf("[ReadBinaryFromOffset] invalid offset %d or length %d", offset, length)
+	}
+	if offset < firstExtendedOffset {
+		// Some chips only allow B0 below the boundary (ICAO Doc 9303-10 §3.6.6).
+		le := min(length, firstExtendedOffset-offset)
+		return NewCApdu(0, INS_READ_BINARY, byte(offset>>8), byte(offset), nil, le), nil
+	}
+	if nfc.maxLe < 3 {
+		return nil, fmt.Errorf("[ReadBinaryFromOffset] Le %d cannot hold a nonempty DO53", nfc.maxLe)
+	}
+	// Le includes the DO53 tag and BER length, even for the final partial chunk.
+	le := min(length+1+len(tlv.TlvLength(length).Encode()), nfc.maxLe, 65536)
+	offsetBytes := bytes.TrimLeft(utils.UInt64ToBytes(uint64(offset)), "\x00")
+	commandData := tlv.NewTlvSimpleNode(0x54, offsetBytes).Encode()
+	cmd := NewCApdu(0, INS_READ_BINARY_ODD, 0, 0, commandData, le)
+	if nfc.sm != nil {
+		cmd.le = min(le, maxOddReadPlaintext(calcSmLe(cmd)))
+	}
+	return cmd, nil
 }
 
 // returns: file contents OR nil if file not found
