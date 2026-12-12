@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.6](https://github.com/gmrtd/gmrtd/compare/v1.11.5...v1.11.6) (2026-12-12)
+
+
+### Bug Fixes
+
+* don't trust documents missing data groups that EF.SOD lists ([#649](https://github.com/gmrtd/gmrtd/issues/649)) ([1ef2055](https://github.com/gmrtd/gmrtd/commit/1ef2055468b28d240d501cd5b8508ccf1b920d0d))
+
 ## [1.11.5](https://github.com/gmrtd/gmrtd/compare/v1.11.4...v1.11.5) (2026-12-12)
 
 
