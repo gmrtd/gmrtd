@@ -27,6 +27,35 @@ type rawDoc struct {
 	Dg16         []byte `cbor:"dg16,omitempty"`
 }
 
+// checkFileSizes returns ErrCBORFileTooLarge, naming the file, if any file exceeds
+// MaxCBORFileSize.
+func (raw *rawDoc) checkFileSizes() error {
+	for _, file := range []struct {
+		name string
+		data []byte
+	}{
+		{"EF.CardAccess", raw.CardAccess},
+		{"EF.CardSecurity", raw.CardSecurity},
+		{"EF.DIR", raw.Dir},
+		{"EF.COM", raw.Com},
+		{"EF.SOD", raw.Sod},
+		{"DG1", raw.Dg1},
+		{"DG2", raw.Dg2},
+		{"DG7", raw.Dg7},
+		{"DG11", raw.Dg11},
+		{"DG12", raw.Dg12},
+		{"DG13", raw.Dg13},
+		{"DG14", raw.Dg14},
+		{"DG15", raw.Dg15},
+		{"DG16", raw.Dg16},
+	} {
+		if len(file.data) > MaxCBORFileSize {
+			return fmt.Errorf("%s is %d bytes: %w", file.name, len(file.data), ErrCBORFileTooLarge)
+		}
+	}
+	return nil
+}
+
 const envelopeMagic = "gmrtd-raw-doc"
 const envelopeVersion uint = 1
 
@@ -37,6 +66,16 @@ const MaxCBORSize = 8 << 20
 
 // ErrCBORTooLarge indicates that encoded CBOR data exceeds MaxCBORSize.
 var ErrCBORTooLarge = errors.New("CBOR data exceeds the 8 MiB limit (MaxCBORSize)")
+
+// MaxCBORFileSize is the maximum size in bytes of each file in a document envelope, enforced
+// both when exporting (ToCbor) and importing. It is the most a chip read returns: a tag and
+// length of up to 4 bytes, and a value of up to iso7816.READ_FILE_MAX_TLV_LENGTH bytes. A
+// larger file cannot have come from a chip, and would only make an untrusted envelope
+// costlier to verify.
+const MaxCBORFileSize = 4 + 65535
+
+// ErrCBORFileTooLarge indicates that a file in a document envelope exceeds MaxCBORFileSize.
+var ErrCBORFileTooLarge = errors.New("file exceeds the 65539-byte limit (MaxCBORFileSize)")
 
 // cborEnvelope is the outer CBOR wrapper that frames a serialised rawDoc.
 // The SHA-256 checksum covers the payload bytes exactly, enabling corruption
@@ -66,8 +105,8 @@ func (env *cborEnvelope) decode(data []byte) error {
 
 // ToCbor returns a CBOR-encoded binary snapshot of the document containing
 // only the RawData bytes for each present file, wrapped in a versioned
-// envelope with a SHA-256 integrity checksum. It returns ErrCBORTooLarge if the result would
-// exceed MaxCBORSize.
+// envelope with a SHA-256 integrity checksum. It returns ErrCBORFileTooLarge if a file exceeds
+// MaxCBORFileSize, and ErrCBORTooLarge if the result would exceed MaxCBORSize.
 func (doc *Document) ToCbor() ([]byte, error) {
 	mf := doc.Mf
 	raw := rawDoc{}
@@ -115,6 +154,10 @@ func (doc *Document) ToCbor() ([]byte, error) {
 		raw.Dg16 = mf.Lds1.Dg16.GetRawData()
 	}
 
+	if err := raw.checkFileSizes(); err != nil {
+		return nil, fmt.Errorf("[ToCbor] %w", err)
+	}
+
 	payload, err := cbor.Marshal(raw)
 	if err != nil {
 		return nil, fmt.Errorf("[ToCbor] cbor.Marshal(rawDoc) error: %w", err)
@@ -132,7 +175,8 @@ func (doc *Document) ToCbor() ([]byte, error) {
 }
 
 // NewDocumentFromCbor decodes a CBOR blob produced by ToCbor and reconstructs a
-// Document by passing each raw byte slice through its normal constructor.
+// Document by passing each raw byte slice through its normal constructor. It returns
+// ErrCBORFileTooLarge, before parsing any file, if a file exceeds MaxCBORFileSize.
 func NewDocumentFromCbor(data []byte) (*Document, error) {
 	var env cborEnvelope
 	if err := env.decode(data); err != nil {
@@ -154,6 +198,9 @@ func NewDocumentFromCbor(data []byte) (*Document, error) {
 	var raw rawDoc
 	if err := cbor.Unmarshal(env.Payload, &raw); err != nil {
 		return nil, fmt.Errorf("[NewDocumentFromCbor] cbor.Unmarshal(rawDoc) error: %w", err)
+	}
+	if err := raw.checkFileSizes(); err != nil {
+		return nil, fmt.Errorf("[NewDocumentFromCbor] %w", err)
 	}
 
 	var doc Document

@@ -19,8 +19,8 @@ const documentExVersion uint = 1
 // ToCbor serialises the document's raw file bytes (see Document.ToCbor) and the session's
 // chip authentication evidence (see Session.ChipAuthEvidenceToCbor) to CBOR, in a
 // versioned envelope with a SHA-256 checksum. Other session results are not included.
-// UnmarshalVerifiableDoc reverses it. It returns ErrCBORTooLarge if the result would exceed
-// MaxCBORSize.
+// UnmarshalVerifiableDoc reverses it. It returns ErrCBORFileTooLarge if a file exceeds
+// MaxCBORFileSize, and ErrCBORTooLarge if the result would exceed MaxCBORSize.
 func (docEx *DocumentEx) ToCbor() ([]byte, error) {
 	docBytes, err := docEx.Document.ToCbor()
 	if err != nil {
