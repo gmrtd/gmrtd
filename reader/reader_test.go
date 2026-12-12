@@ -1631,6 +1631,51 @@ func TestReadDocumentSkipsImagesAndVerifiesDG1(t *testing.T) {
 	}
 }
 
+// TestReadDocumentWithheldFaceImage reads the UK passport from a chip that answers "not found"
+// for DG2, which its EF.SOD lists, as a clone could to hide the holder's face image. Passive
+// Authentication still succeeds, since it only checks the data groups that are present.
+func TestReadDocumentWithheldFaceImage(t *testing.T) {
+	uk := readUKDocument(t)
+	lds := uk.Mf.Lds1
+	pass, err := password.NewPasswordMrz(lds.Dg1.RawMrz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trustStore := ukDocumentTrustStore(t)
+
+	for _, requireAuthentic := range []bool{false, true} {
+		t.Run(fmt.Sprintf("RequireAuthenticDocument=%t", requireAuthentic), func(t *testing.T) {
+			files := &testchip.Files{ByID: map[uint16][]byte{
+				MRTDFileIdEFCOM: lds.Com.RawData,
+				MRTDFileIdEFSOD: lds.Sod.RawData,
+				MRTDFileIdDG1:   lds.Dg1.RawData,
+			}}
+			r := NewReader(&MockStatus{}, iso7816.NewNfcSession(testchip.NewBAC(t, pass, files)), trustStore)
+			if requireAuthentic {
+				r.RequireAuthenticDocument()
+			}
+
+			got, _, err := r.ReadDocument(pass, nil, nil)
+			if requireAuthentic != errors.Is(err, ErrDocumentNotAuthentic) || (!requireAuthentic && err != nil) {
+				t.Fatalf("ReadDocument error = %v, want ErrDocumentNotAuthentic: %t", err, requireAuthentic)
+			}
+			if got == nil || got.Document.Mf.Lds1.Dg2 != nil {
+				t.Fatal("expected a document without DG2")
+			}
+			session := got.Session
+			if session.PassiveAuthResult == nil || !session.PassiveAuthResult.Success {
+				t.Fatalf("expected Passive Authentication to succeed for DG1, got %v", session.PassiveAuthErr)
+			}
+			if session.DocumentVerifyErr == nil || !strings.Contains(session.DocumentVerifyErr.Error(), "DG2 listed in EF.SOD but not returned by the chip") {
+				t.Fatalf("DocumentVerifyErr = %v, want it to report the missing DG2", session.DocumentVerifyErr)
+			}
+			if got.Summary().DataTrusted {
+				t.Fatal("trusted a document whose chip withheld DG2")
+			}
+		})
+	}
+}
+
 // TestRequireAuthenticDocumentRealVerification runs the real Document.Verify and Passive
 // Authentication steps before the check, rather than assuming a Passive Authentication result.
 func TestRequireAuthenticDocumentRealVerification(t *testing.T) {
