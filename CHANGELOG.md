@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.5](https://github.com/gmrtd/gmrtd/compare/v1.11.4...v1.11.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* bound resource use in offline document verification ([#646](https://github.com/gmrtd/gmrtd/issues/646)) ([cf84c52](https://github.com/gmrtd/gmrtd/commit/cf84c521c927594085123464f28be3f78deafcdd))
+
 ## [1.11.4](https://github.com/gmrtd/gmrtd/compare/v1.11.3...v1.11.4) (2026-11-29)
 
 
