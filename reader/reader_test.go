@@ -1676,6 +1676,54 @@ func TestReadDocumentWithheldFaceImage(t *testing.T) {
 	}
 }
 
+func TestVerifyImagesRead(t *testing.T) {
+	testCases := []struct {
+		dg         int
+		skipImages bool
+		wantErr    bool
+	}{
+		{dg: 2, wantErr: true},
+		{dg: 7, wantErr: true},
+		{dg: 2, skipImages: true},
+		{dg: 7, skipImages: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(fmt.Sprintf("DG%d/SkipImages=%t", tc.dg, tc.skipImages), func(t *testing.T) {
+			reader := NewReader(&MockStatus{}, iso7816.NewNfcSession(&PanicTransceiver{P: "no APDUs expected"}), EmptyCscaTrustStore(t))
+			if tc.skipImages {
+				reader.SkipImages()
+			}
+			doc, err := document.SampleDocument()
+			if err != nil {
+				t.Fatalf("SampleDocument error: %s", err)
+			}
+			sod := doc.Mf.Lds1.Sod
+			if !sod.HasDgHash(tc.dg) {
+				sod.LdsSecurityObject.DataGroupHashValues = append(sod.LdsSecurityObject.DataGroupHashValues,
+					document.DataGroupHash{DataGroupNumber: tc.dg, DataGroupHashValue: make([]byte, 32)})
+			}
+			if err := reader.verifyImagesRead(doc); err != nil {
+				t.Fatalf("verifyImagesRead with DG%d present: %s", tc.dg, err)
+			}
+
+			if err := doc.NewDG(tc.dg, nil); err != nil {
+				t.Fatalf("NewDG(%d, nil) error: %s", tc.dg, err)
+			}
+			err = reader.verifyImagesRead(doc)
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("verifyImagesRead = %v, want nil", err)
+				}
+				return
+			}
+			if want := fmt.Sprintf("DG%d listed in EF.SOD but not returned by the chip", tc.dg); err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("verifyImagesRead = %v, want an error containing %q", err, want)
+			}
+		})
+	}
+}
+
 // TestRequireAuthenticDocumentRealVerification runs the real Document.Verify and Passive
 // Authentication steps before the check, rather than assuming a Passive Authentication result.
 func TestRequireAuthenticDocumentRealVerification(t *testing.T) {

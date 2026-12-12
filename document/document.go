@@ -263,14 +263,7 @@ var dgRequiredIfListed = []int{11, 12, 13, 14, 15, 16}
 
 func (doc *Document) verifyListedDataGroups() error {
 	for _, dg := range dgRequiredIfListed {
-		if !doc.Mf.Lds1.Sod.HasDgHash(dg) {
-			continue
-		}
-		data, err := doc.Mf.Lds1.dgRawData(dg)
-		if err != nil {
-			return fmt.Errorf("(doc.Verify) %w", err)
-		}
-		if len(data) == 0 {
+		if doc.Mf.Lds1.Sod.HasDgHash(dg) && len(dgRawDataAccessors[dg](&doc.Mf.Lds1)) == 0 {
 			return fmt.Errorf("(doc.Verify) DG%d file missing but referenced by SOD", dg)
 		}
 	}
