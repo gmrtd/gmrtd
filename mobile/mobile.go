@@ -515,6 +515,22 @@ func (v *Verifier) Verify(data []byte) (doc *Document, err error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
+	// Recover at the public API boundary so an unexpected panic does not
+	// propagate through callers such as gomobile. Do not log here; leave
+	// logging decisions to the application.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			doc = nil
+
+			switch x := recovered.(type) {
+			case error:
+				err = fmt.Errorf("[Verify] panic: %w", x)
+			default:
+				err = fmt.Errorf("[Verify] panic: %v", x)
+			}
+		}
+	}()
+
 	certPool, err := getCscaCertPool()
 	if err != nil {
 		return nil, fmt.Errorf("[Verify] getCscaCertPool error: %w", err)
