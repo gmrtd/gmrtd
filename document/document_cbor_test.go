@@ -3,9 +3,12 @@ package document
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
+	"reflect"
 	"testing"
 
 	cbor "github.com/fxamacker/cbor/v2"
+	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/utils"
 )
 
@@ -365,5 +368,29 @@ func TestNewDocumentFromCborConstructorErrors(t *testing.T) {
 				t.Errorf("expected error for invalid %s bytes", tc.name)
 			}
 		})
+	}
+}
+
+// TestNewDocumentFromCborFileSizeLimit sets each field of rawDoc by reflection, so a file
+// added to rawDoc but not to checkFileSizes fails here.
+func TestNewDocumentFromCborFileSizeLimit(t *testing.T) {
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[rawDoc]()) {
+		t.Run(field.Name, func(t *testing.T) {
+			for _, size := range []int{MaxCBORFileSize, MaxCBORFileSize + 1} {
+				var raw rawDoc
+				reflect.ValueOf(&raw).Elem().FieldByIndex(field.Index).SetBytes(make([]byte, size))
+				_, err := NewDocumentFromCbor(buildCborFromRawDoc(t, raw))
+				if tooLarge := size > MaxCBORFileSize; errors.Is(err, ErrCBORFileTooLarge) != tooLarge {
+					t.Errorf("%d-byte file: got %v, want ErrCBORFileTooLarge: %v", size, err, tooLarge)
+				}
+			}
+		})
+	}
+}
+
+// Every file a chip read accepts must be importable, and nothing larger: see MaxCBORFileSize.
+func TestMaxCBORFileSizeMatchesReadLimit(t *testing.T) {
+	if want := 4 + int(iso7816.READ_FILE_MAX_TLV_LENGTH); MaxCBORFileSize != want {
+		t.Errorf("MaxCBORFileSize = %d, want %d (a 4-byte header and iso7816.READ_FILE_MAX_TLV_LENGTH)", MaxCBORFileSize, want)
 	}
 }

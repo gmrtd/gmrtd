@@ -3,6 +3,8 @@ package verifier
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
+	"maps"
 	"os"
 	"strings"
 	"sync"
@@ -194,7 +196,7 @@ func TestVerifyDocumentVerifyErrMissingDG1(t *testing.T) {
 
 // ca-cam.gmrtd combines the AT Chip Authentication and DE PACE-CAM test recordings
 // with sample DG1/DG15. Its SOD and CardSecurity are signed under a test-only CSCA.
-func readEvidenceFixture(t *testing.T) (*document.Document, *document.ChipAuthEvidenceBundle, *cms.GenericCertPool) {
+func readEvidenceFixture(t testing.TB) (*document.Document, *document.ChipAuthEvidenceBundle, *cms.GenericCertPool) {
 	t.Helper()
 	data, err := os.ReadFile("testdata/ca-cam.gmrtd")
 	if err != nil {
@@ -451,37 +453,54 @@ func TestVerifyReplayedChipEvidence(t *testing.T) {
 	}
 }
 
-// rewrapExport decodes a real DocumentEx.ToCbor export, lets mutate edit its inner payload
-// fields, and re-encodes it with a matching checksum. Taking the envelope from an export,
-// rather than spelling out its magic and version, keeps the test valid across format
-// versions; fields mutate touches must exist, so a renamed field fails loudly.
-func rewrapExport(t *testing.T, export []byte, mutate func(payload []byte) []byte) []byte {
-	t.Helper()
-	var env map[string]cbor.RawMessage
-	if err := cbor.Unmarshal(export, &env); err != nil {
-		t.Fatal(err)
+// envelope is a decoded .gmrtd envelope. Tests take envelopes from real exports rather than
+// spelling out their magic and version, which keeps them valid across format versions.
+type envelope map[string]cbor.RawMessage
+
+// splitEnvelope decodes the envelope in data and returns it with its payload. The payload and
+// checksum fields must exist, so a renamed field fails loudly.
+func splitEnvelope(tb testing.TB, data []byte) (envelope, []byte) {
+	tb.Helper()
+	var env envelope
+	if err := cbor.Unmarshal(data, &env); err != nil {
+		tb.Fatal(err)
 	}
 	var payload []byte
 	if err := cbor.Unmarshal(env["payload"], &payload); err != nil || payload == nil {
-		t.Fatalf("export has no payload field: %v", err)
+		tb.Fatalf("envelope has no payload field: %v", err)
 	}
 	if _, ok := env["sha256"]; !ok {
-		t.Fatal("export has no sha256 field")
+		tb.Fatal("envelope has no sha256 field")
 	}
-	payload = mutate(payload)
+	return env, payload
+}
+
+// wrap encodes a copy of env holding payload, with a matching checksum.
+func (env envelope) wrap(tb testing.TB, payload []byte) []byte {
+	tb.Helper()
 	digest := sha256.Sum256(payload)
-	for key, value := range map[string][]byte{"payload": payload, "sha256": digest[:]} {
-		encoded, err := cbor.Marshal(value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		env[key] = encoded
-	}
-	data, err := cbor.Marshal(env)
+	out := maps.Clone(env)
+	out["payload"] = marshalCbor(tb, payload)
+	out["sha256"] = marshalCbor(tb, digest[:])
+	return marshalCbor(tb, out)
+}
+
+func marshalCbor(tb testing.TB, v any) []byte {
+	tb.Helper()
+	data, err := cbor.Marshal(v)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return data
+}
+
+// rewrapExport decodes a real DocumentEx.ToCbor export, lets mutate edit its inner payload
+// fields, and re-encodes it with a matching checksum. Fields mutate touches must exist, so a
+// renamed field fails loudly.
+func rewrapExport(t *testing.T, export []byte, mutate func(payload []byte) []byte) []byte {
+	t.Helper()
+	env, payload := splitEnvelope(t, export)
+	return env.wrap(t, mutate(payload))
 }
 
 // replacePayloadField returns a mutate function for rewrapExport that replaces one of the
@@ -625,6 +644,42 @@ func TestVerifyWithTrustedSource(t *testing.T) {
 
 	if exp := (document.OfflineVerification{TrustedSource: true, AAChallengeBound: true}); docEx.Session.Offline == nil || *docEx.Session.Offline != exp {
 		t.Errorf("Session.Offline = %+v, want %+v", docEx.Session.Offline, exp)
+	}
+}
+
+// panicCertPool panics on lookup, standing in for a panic deep inside verification.
+type panicCertPool struct {
+	cms.CertPool
+	value any
+}
+
+func (pool panicCertPool) ByIssuerCountry(string) []cms.Certificate {
+	panic(pool.value)
+}
+
+func TestVerifyRecoversFromPanic(t *testing.T) {
+	data, err := os.ReadFile("testdata/GBR-099250692.gmrtd")
+	if err != nil {
+		t.Fatalf("ReadFile error: %s", err)
+	}
+	errLookup := errors.New("lookup failed")
+	for _, tc := range []struct {
+		name  string
+		value any
+	}{
+		{"panic:string", "lookup failed"},
+		{"panic:error", errLookup},
+		{"panic:other", []byte{1, 2, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			docEx, err := NewVerifier(panicCertPool{value: tc.value}).Verify(data)
+			if docEx != nil || err == nil || !strings.Contains(err.Error(), "[Verify] panic") {
+				t.Fatalf("expected no document and a panic error, got document %v, error %v", docEx != nil, err)
+			}
+			if want, ok := tc.value.(error); ok && !errors.Is(err, want) {
+				t.Errorf("error %v does not wrap the panic value", err)
+			}
+		})
 	}
 }
 

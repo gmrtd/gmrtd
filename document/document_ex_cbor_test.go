@@ -26,15 +26,21 @@ func TestCBORImportSizeLimit(t *testing.T) {
 	}
 }
 
-func TestCBORExportSizeLimit(t *testing.T) {
-	// Raw file bytes are copied into the envelope as-is, so an oversized DG2 makes the
-	// export exceed the limit.
-	docEx := DocumentEx{Document: Document{Mf: MasterFile{Lds1: LDS1{Dg2: &DG2{RawData: make([]byte, MaxCBORSize)}}}}}
-	if _, err := docEx.Document.ToCbor(); !errors.Is(err, ErrCBORTooLarge) {
-		t.Errorf("Document.ToCbor: got %v, want ErrCBORTooLarge", err)
-	}
-	if _, err := docEx.ToCbor(); !errors.Is(err, ErrCBORTooLarge) {
-		t.Errorf("DocumentEx.ToCbor: got %v, want ErrCBORTooLarge", err)
+func TestCBORExportFileSizeLimit(t *testing.T) {
+	for _, tc := range []struct {
+		size int
+		want error
+	}{
+		{MaxCBORFileSize, nil},
+		{MaxCBORFileSize + 1, ErrCBORFileTooLarge},
+	} {
+		docEx := DocumentEx{Document: Document{Mf: MasterFile{Lds1: LDS1{Dg2: &DG2{RawData: make([]byte, tc.size)}}}}}
+		if _, err := docEx.Document.ToCbor(); !errors.Is(err, tc.want) {
+			t.Errorf("Document.ToCbor with a %d-byte DG2: got %v, want %v", tc.size, err, tc.want)
+		}
+		if _, err := docEx.ToCbor(); !errors.Is(err, tc.want) {
+			t.Errorf("DocumentEx.ToCbor with a %d-byte DG2: got %v, want %v", tc.size, err, tc.want)
+		}
 	}
 }
 
@@ -327,7 +333,7 @@ func TestDocumentExExportEvidenceSizeLimit(t *testing.T) {
 		documentSize, evidenceSize int
 	}{
 		{"oversized evidence", 0, MaxCBORSize},
-		{"only combined envelope oversized", MaxCBORSize / 2, MaxCBORSize / 2},
+		{"only combined envelope oversized", MaxCBORFileSize, MaxCBORSize - MaxCBORFileSize/2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var doc DocumentEx

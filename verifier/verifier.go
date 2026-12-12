@@ -79,11 +79,35 @@ func (v *Verifier) WithTrustedSource() *Verifier {
 // Session.Offline records how the evidence may be trusted (see document.OfflineVerification):
 // unless WithTrustedSource is set, Summary().ChipAuthenticity only counts AA bound to a
 // WithAAChallenge challenge, not CA/PACE-CAM evidence or unbound AA.
-func (v *Verifier) Verify(data []byte) (*document.DocumentEx, error) {
+//
+// A panic while parsing or verifying data is returned as an error, with no document.
+func (v *Verifier) Verify(data []byte) (docEx *document.DocumentEx, err error) {
 	// Locked for the whole call: see the Verifier docstring above.
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
+	// data is untrusted, and the caller may be a server or a gomobile app, which a panic
+	// would bring down: e.g. under GODEBUG=fips140=only, the standard library panics on
+	// brainpool ECDSA and on SHA-1.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			docEx = nil
+
+			switch x := recovered.(type) {
+			case error:
+				err = fmt.Errorf("[Verify] panic: %w", x)
+			default:
+				err = fmt.Errorf("[Verify] panic: %v", x)
+			}
+		}
+	}()
+
+	return v.verify(data)
+}
+
+// verify is Verify without the lock or panic recovery, which FuzzVerify calls so that a
+// panic still fails fuzzing.
+func (v *Verifier) verify(data []byte) (*document.DocumentEx, error) {
 	doc, caBundle, err := document.UnmarshalVerifiableDoc(data)
 	if err != nil {
 		return nil, fmt.Errorf("[Verify] UnmarshalVerifiableDoc error: %w", err)
