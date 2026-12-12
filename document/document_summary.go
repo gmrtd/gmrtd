@@ -149,6 +149,12 @@ type IdentityAttributes struct {
 // state, derived from a DocumentEx's Document + Session data. See DocumentEx.Summary,
 // which computes it fresh on each call rather than storing it as session state.
 type DocumentSummary struct {
+	// DataTrusted reports that Document.Verify and Passive Authentication succeeded: the data
+	// groups present are signed under a trusted CSCA, and every data group gmrtd reads that
+	// EF.SOD lists is present, apart from the images (DG2, DG7). A read can skip those
+	// (reader.Reader.SkipImages), and offline verification cannot tell a skipped image from a
+	// withheld one, so callers that rely on the face image must check that
+	// IdentityAttributes.FaceImages holds it.
 	DataTrusted      bool           `json:"dataTrusted"`
 	ChipAuthenticity ChipAuthStatus `json:"chipAuthenticity"`
 	LdsVersion       string         `json:"ldsVersion,omitempty"`

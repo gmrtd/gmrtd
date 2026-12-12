@@ -126,7 +126,9 @@ func (reader *Reader) SkipPace() {
 	reader.skipPace = true
 }
 
-// SkipImages configures the reader not to read the image data groups (DG2 and DG7).
+// SkipImages configures the reader not to read the image data groups (DG2 and DG7). Without
+// it, the data is not trusted (DocumentSummary.DataTrusted) when EF.SOD lists one of them and
+// the chip does not return it.
 func (reader *Reader) SkipImages() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
@@ -432,6 +434,10 @@ func readLDS1dgs(reader *Reader, state *ReaderState) (err error) {
 		if err != nil {
 			return fmt.Errorf("[readLDS1dgs] ReadFile(fileId:%d) error: %w", fileId, err)
 		}
+		if dgBytes == nil {
+			// left out of the document: verifyDocument marks it untrusted
+			slog.Warn("DG listed in EF.SOD not found on the chip", "DG", dgHash.DataGroupNumber)
+		}
 
 		err = state.docEx.Document.NewDG(dgHash.DataGroupNumber, dgBytes)
 		if err != nil {
@@ -530,9 +536,30 @@ func performPassiveAuthentication(reader *Reader, state *ReaderState) error {
 func verifyDocument(reader *Reader, state *ReaderState) error {
 	// NB errors are just recorded at this point - see Session.DocumentVerifyErr / DocumentSummary.DataTrusted
 	reader.reportPhase(STATUS_PHASE_VERIFYING_DOCUMENT)
-	state.docEx.Session.DocumentVerifyErr = state.docEx.Document.Verify()
+	err := state.docEx.Document.Verify()
+	if err == nil {
+		err = reader.verifyImagesRead(&state.docEx.Document)
+	}
+	state.docEx.Session.DocumentVerifyErr = err
 	if state.docEx.Session.DocumentVerifyErr != nil {
 		slog.Error("Document.Verify", "error", state.docEx.Session.DocumentVerifyErr)
+	}
+	return nil
+}
+
+// verifyImagesRead checks that the read returned the images EF.SOD lists, unless SkipImages is
+// set. Document.Verify does not require DG2 and DG7, since a read may skip them, so without this
+// a chip could withhold the holder's face image by answering that DG2 does not exist.
+func (reader *Reader) verifyImagesRead(doc *document.Document) error {
+	lds := &doc.Mf.Lds1
+	if reader.skipImages || lds.Sod == nil {
+		return nil
+	}
+	if lds.Dg2 == nil && lds.Sod.HasDgHash(2) {
+		return fmt.Errorf("[verifyImagesRead] DG2 listed in EF.SOD but not returned by the chip")
+	}
+	if lds.Dg7 == nil && lds.Sod.HasDgHash(7) {
+		return fmt.Errorf("[verifyImagesRead] DG7 listed in EF.SOD but not returned by the chip")
 	}
 	return nil
 }

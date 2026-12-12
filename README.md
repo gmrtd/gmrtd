@@ -119,6 +119,8 @@ Verifies a serialised CBOR document offline — no NFC hardware required. The CB
 
 > **Chip authenticity offline:** replayed evidence only proves the chip was present if the reader that captured it is trusted. Chip Authentication and PACE-CAM evidence can be produced by anyone holding the reader's ephemeral keys, and Active Authentication evidence can be replayed from an earlier read. By default the evidence source is treated as **untrusted**, so *Authentic Chip* only reports Active Authentication bound to a `-challenge` you issued before the read. Use `-trusted-source` (`Verifier.WithTrustedSource()` / mobile `Verifier.WithTrustedSource()`) only for evidence captured by a reader you control.
 
+> **Images offline:** the data is only trusted when every data group gmrtd reads that EF.SOD lists is present, apart from the images (DG2 and DG7). A read can skip those (`SkipImages()`), and the verifier can't tell a skipped image from one left out of the export, so if you rely on the face image, check that the document has it. A live read without `SkipImages()` requires them too.
+
 ### Build / run
 ```bash
 go run ./cmd/gmrtd-verify -help

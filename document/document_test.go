@@ -2,6 +2,7 @@ package document
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -399,6 +400,57 @@ func TestVerifyDg14ReferencedButMissingErr(t *testing.T) {
 	err = doc.Verify()
 	if err == nil {
 		t.Fatalf("expected error (DG14 referenced by SOD but missing)")
+	}
+}
+
+// A chip could withhold a data group that EF.SOD lists, since Passive Authentication only
+// checks the ones that are present. SampleDocument's EF.SOD lists DG1, DG2, DG3, DG11, DG12 and
+// DG14; each case lists its data group if needed, then removes it.
+func TestVerifyDataGroupListedButMissing(t *testing.T) {
+	testCases := []struct {
+		dg      int
+		wantErr bool
+	}{
+		// the images may be skipped (reader.Reader.SkipImages)
+		{dg: 2},
+		{dg: 7},
+		{dg: 11, wantErr: true},
+		{dg: 12, wantErr: true},
+		{dg: 13, wantErr: true},
+		{dg: 14, wantErr: true},
+		{dg: 15, wantErr: true},
+		{dg: 16, wantErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(fmt.Sprintf("DG%d", tc.dg), func(t *testing.T) {
+			doc, err := SampleDocument()
+			if err != nil {
+				t.Fatalf("SampleDocument error: %s", err)
+			}
+			sod := doc.Mf.Lds1.Sod
+			if !sod.HasDgHash(tc.dg) {
+				sod.LdsSecurityObject.DataGroupHashValues = append(sod.LdsSecurityObject.DataGroupHashValues,
+					DataGroupHash{DataGroupNumber: tc.dg, DataGroupHashValue: make([]byte, 32)})
+			}
+			if err := doc.Verify(); err != nil {
+				t.Fatalf("Verify() with DG%d present: %s", tc.dg, err)
+			}
+
+			if err := doc.NewDG(tc.dg, nil); err != nil {
+				t.Fatalf("NewDG(%d, nil) error: %s", tc.dg, err)
+			}
+			err = doc.Verify()
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("Verify() = %v, want nil", err)
+				}
+				return
+			}
+			if want := fmt.Sprintf("DG%d file missing but referenced by SOD", tc.dg); err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("Verify() = %v, want an error containing %q", err, want)
+			}
+		})
 	}
 }
 
