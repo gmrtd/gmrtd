@@ -509,27 +509,12 @@ func (v *Verifier) WithAAChallenge(challenge []byte) (*Verifier, error) {
 // Verify verifies a document serialised with Document.DocumentExCbor: it replays the
 // captured chip authentication evidence and performs Passive Authentication. See
 // WithAAChallenge and WithTrustedSource for which evidence counts towards chip
-// authenticity.
+// authenticity. A panic while verifying data is returned as an error, with no
+// document (see verifier.Verifier.Verify).
 func (v *Verifier) Verify(data []byte) (doc *Document, err error) {
 	// Locked for the whole call: see the Verifier docstring above.
 	v.mu.Lock()
 	defer v.mu.Unlock()
-
-	// Recover at the public API boundary so an unexpected panic does not
-	// propagate through callers such as gomobile. Do not log here; leave
-	// logging decisions to the application.
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			doc = nil
-
-			switch x := recovered.(type) {
-			case error:
-				err = fmt.Errorf("[Verify] panic: %w", x)
-			default:
-				err = fmt.Errorf("[Verify] panic: %v", x)
-			}
-		}
-	}()
 
 	certPool, err := getCscaCertPool()
 	if err != nil {
