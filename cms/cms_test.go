@@ -383,6 +383,36 @@ func TestRsaPubKeyZeroExponentError(t *testing.T) {
 	}
 }
 
+func TestRsaPubKeySizeLimits(t *testing.T) {
+	largestModulus := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), maxRsaModulusBits), big.NewInt(1))
+	tests := []struct {
+		name    string
+		n, e    *big.Int
+		wantErr bool
+	}{
+		{"largest modulus", largestModulus, big.NewInt(65537), false},
+		{"modulus too large", new(big.Int).Lsh(big.NewInt(1), maxRsaModulusBits), big.NewInt(65537), true},
+		{"largest exponent", largestModulus, big.NewInt(maxRsaPublicExponent), false},
+		// On 32-bit platforms this exponent does not fit an int, so it fails to decode instead.
+		{"exponent too large", largestModulus, big.NewInt(maxRsaPublicExponent + 2), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			der, err := asn1.Marshal(struct{ N, E *big.Int }{tt.n, tt.e})
+			if err != nil {
+				t.Fatal(err)
+			}
+			spki := SubjectPublicKeyInfo{
+				Algorithm:        AlgorithmIdentifier{Algorithm: oid.OidRsaEncryption},
+				SubjectPublicKey: asn1.BitString{BitLength: len(der) * 8, Bytes: der},
+			}
+			if _, err := spki.RsaPubKey(); (err != nil) != tt.wantErr {
+				t.Errorf("RsaPubKey error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestValidateRSAPublicKey(t *testing.T) {
 	tests := []struct {
 		name    string

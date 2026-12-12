@@ -998,6 +998,28 @@ func TestActiveAuthRejectsUndersizedRSAKey(t *testing.T) {
 	}
 }
 
+func TestVerifyEvidenceRejectsOversizedRSAKey(t *testing.T) {
+	modulus := new(big.Int).Lsh(big.NewInt(1), 16384)
+	modulus.SetBit(modulus, 0, 1)
+	spki, err := x509.MarshalPKIXPublicKey(&rsa.PublicKey{N: modulus, E: 65537})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc document.Document
+	if err := doc.NewDG(15, tlv.NewTlvSimpleNode(0x6F, spki).Encode()); err != nil {
+		t.Fatal(err)
+	}
+	evidence := &document.ActiveAuthEvidence{
+		Algorithm: oid.OidRsaEncryption,
+		Nonce:     make([]byte, 8),
+		Signature: bytes.Repeat([]byte{0x01}, 2049),
+	}
+	result, err := VerifyEvidence(&doc, evidence)
+	if err == nil || !strings.Contains(err.Error(), "modulus too large (16385 bits") || result == nil || result.Success {
+		t.Fatalf("expected AA to reject a 16385-bit modulus, got result %v, error %v", result, err)
+	}
+}
+
 func TestValidateActiveAuthSignatureRsaEmptyAuthRspBytes(t *testing.T) {
 	var dg15bytes []byte = utils.HexToBytes("6f8201023081ff300d06092a864886f70d01010105000381ed003081e90281e100bb8f93f4dc95e205cda17c6927ab1e365b13065d03cd12e0fce95d96840529453202f56cc4c13f77cd062930c8bc89a2873b257045c286e601cf3c09323a53103314902804aa10a314628ce222206a8866946a36b442041bb54ac81e6855dd1d6e16101833d65a191c20ac8b33b8a1a32920f46043f8031cf2bc17417030865fc5be5a39dee423bcba3ca8177168eb23cfe01ba43ec87711b1cfff85db46f300dd8ae317b50d543b573e119e23af7070d0b2fed6a3b2313a5ec02a531aaed1741f4390d1013e2a0f081eac5dc8b0a1b2c6bdb1206f08d30e3643e1e5bdf536110203010001")
 	// NB empty authRspBytes to trigger RSA decrypt error

@@ -1699,8 +1699,20 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) IsRSA() bool {
 	return true
 }
 
+// maxRsaModulusBits bounds the RSA keys accepted from untrusted certificates and DG15: the
+// cost of using a key grows with its size, and keys are used before their certificate chain
+// is checked. It is OpenSSL's limit (OPENSSL_RSA_MAX_MODULUS_BITS); the largest CSCA key in
+// the 2026 ICAO and German master lists is 6144 bits.
+const maxRsaModulusBits = 16384
+
+// maxRsaPublicExponent is crypto/rsa's limit. Enforcing it when decoding means Active
+// Authentication, which uses raw RSA rather than crypto/rsa, accepts the same keys as CMS
+// verification, on 32- and 64-bit platforms alike.
+const maxRsaPublicExponent = 1<<31 - 1
+
 // RsaPubKey decodes the RSA public key, returning an error if the key is not RSA, cannot be
 // decoded, or has a non-positive modulus or an exponent that is even or not greater than 1.
+// It also rejects a modulus over 16384 bits and an exponent over 2^31-1.
 func (subPubKeyInfo *SubjectPublicKeyInfo) RsaPubKey() (*cryptoutils.RsaPublicKey, error) {
 	var err error
 	var out cryptoutils.RsaPublicKey
@@ -1728,8 +1740,16 @@ func validateRsaPublicKey(pubKey cryptoutils.RsaPublicKey) error {
 		return fmt.Errorf("[validateRSAPublicKey] invalid modulus N")
 	}
 
+	if bits := pubKey.N.BitLen(); bits > maxRsaModulusBits {
+		return fmt.Errorf("[validateRSAPublicKey] modulus too large (%d bits, maximum %d)", bits, maxRsaModulusBits)
+	}
+
 	if pubKey.E <= 1 {
 		return fmt.Errorf("[validateRSAPublicKey] invalid exponent E")
+	}
+
+	if pubKey.E > maxRsaPublicExponent {
+		return fmt.Errorf("[validateRSAPublicKey] exponent too large (maximum %d)", maxRsaPublicExponent)
 	}
 
 	if pubKey.E%2 == 0 { // even check
