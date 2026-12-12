@@ -253,11 +253,11 @@ func (r *Reader) AllowBacFallbackOnPaceError() {
 
 // RequireAuthenticDocument configures ReadDocument to return an error when the
 // data is not trusted (Passive Authentication or Document.Verify failed), or when
-// chip authentication (AA, CA or PACE-CAM) was attempted but none verifiably
-// succeeded. One method failing is tolerated when another succeeds, and a
-// document offering no chip authentication passes when its data is trusted. A
-// method gmrtd cannot perform counts as failed. The default is off; see
-// reader.Reader.RequireAuthenticDocument.
+// chip authentication (AA, CA or PACE-CAM) was attempted, or DG14 lists PACE-CAM,
+// but none verifiably succeeded. One method failing is tolerated when another
+// succeeds, and a document offering no chip authentication passes when its data
+// is trusted. A method gmrtd cannot perform counts as failed. The default is off;
+// see reader.Reader.RequireAuthenticDocument.
 //
 // The Document is still returned with the error, but gomobile bindings drop a
 // result returned alongside an error, so iOS/Android callers should use

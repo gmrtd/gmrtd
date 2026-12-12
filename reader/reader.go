@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/gmrtd/gmrtd/activeauth"
@@ -119,7 +120,9 @@ func NewReader(status ReaderStatus, nfc *iso7816.NfcSession, cscaCertPool cms.Ce
 }
 
 // SkipPace configures the reader to use BAC even when the chip supports PACE. BAC needs an
-// MRZ password, so with a CAN, ReadDocument fails with ErrNoSecureMessaging.
+// MRZ password, so with a CAN, ReadDocument fails with ErrNoSecureMessaging. With
+// RequireAuthenticDocument, a document whose DG14 lists PACE-CAM then passes only if AA or
+// CA succeeds.
 func (reader *Reader) SkipPace() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
@@ -149,16 +152,23 @@ func (reader *Reader) AllowBacFallbackOnPaceError() {
 //
 //   - the data is not trusted (DocumentSummary.DataTrusted is false: Passive
 //     Authentication or Document.Verify failed), or
-//   - chip authentication (AA, CA or PACE-CAM) was attempted but none verifiably
-//     succeeded (Session.VerifiedChipAuthStatus is CHIP_AUTH_STATUS_NONE).
+//   - the document offers chip authentication (AA, CA or PACE-CAM) but none
+//     verifiably succeeded (Session.VerifiedChipAuthStatus is CHIP_AUTH_STATUS_NONE).
 //
 // A failure of one method is tolerated when another succeeds, and a document that
 // offers no chip authentication method passes when its data is trusted: AA, CA and
-// PACE-CAM are optional in ICAO 9303. A clone cannot hide chip authentication
-// support, since DG14/DG15 are covered by the SOD.
+// PACE-CAM are optional in ICAO 9303.
+//
+// What a document offers comes from data group files that Passive Authentication
+// covers, so a clone cannot hide it: DG15 for AA, DG14 for CA and PACE-CAM. PACE
+// itself is chosen from EF.CardAccess, which is not signed, so a clone can leave
+// PACE-CAM out of it, or leave the file out to get BAC. So a document whose DG14
+// lists PACE-CAM is rejected when the read did not perform it and neither AA nor
+// CA succeeded.
 //
 // A method the document offers but gmrtd cannot perform (e.g. an unsupported AA
-// signature algorithm) counts as failed, so such a genuine document is rejected.
+// signature algorithm, or PACE-CAM when SkipPace is set) counts as failed, so such a
+// genuine document is rejected.
 //
 // The default is off. The DocumentEx is still returned with the error.
 func (reader *Reader) RequireAuthenticDocument() {
@@ -559,12 +569,32 @@ func checkAuthenticDocument(reader *Reader, state *ReaderState) error {
 			errOrDefault(errors.Join(session.DocumentVerifyErr, session.PassiveAuthErr), "passive authentication unsuccessful"))
 	}
 
-	if chipAuthAttempted(session) && session.VerifiedChipAuthStatus() == document.CHIP_AUTH_STATUS_NONE {
+	if session.VerifiedChipAuthStatus() != document.CHIP_AUTH_STATUS_NONE {
+		return nil
+	}
+
+	if chipAuthAttempted(session) {
 		return fmt.Errorf("[checkAuthenticDocument] %w: chip authentication attempted but not verified: %w", ErrDocumentNotAuthentic,
 			errOrDefault(errors.Join(session.ActiveAuthErr, session.ChipAuthErr, paceCamErr(session)), "no chip authentication method verified"))
 	}
 
+	if dg14ListsPaceCam(state.docEx.Document.Mf.Lds1.Dg14) {
+		return fmt.Errorf("[checkAuthenticDocument] %w: DG14 lists PACE-CAM, but the read did not perform it", ErrDocumentNotAuthentic)
+	}
+
 	return nil
+}
+
+// dg14ListsPaceCam reports whether DG14 lists a PACE-CAM configuration. PACE is chosen from
+// EF.CardAccess, which is not signed, and Document.Verify only checks that DG14 contains what
+// EF.CardAccess lists, so a clone can hide PACE-CAM from the read but not from DG14.
+func dg14ListsPaceCam(dg14 *document.DG14) bool {
+	if dg14 == nil || dg14.SecInfos == nil {
+		return false
+	}
+	return slices.ContainsFunc(dg14.SecInfos.PaceInfos, func(info document.PaceInfo) bool {
+		return isPaceCamOid(info.Protocol)
+	})
 }
 
 // chipAuthAttempted reports whether AA, CA or PACE-CAM was attempted; each records neither a
