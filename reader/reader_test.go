@@ -1421,6 +1421,18 @@ func TestRequireAuthenticDocumentChipRejectsAuth(t *testing.T) {
 	}
 }
 
+// DG14 of a German document, listing PACE-GM and PACE-CAM, with CA and TA (as in
+// chipauth.TestChipAuthDE).
+var dg14PaceCam = utils.HexToBytes("6E82019A31820196300D060804007F00070202020201013012060A04007F0007020204020202010202010D3012060A04007F0007020204060202010202010D3013060A04007F00070202030202020101020200C330820146060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200047036BC5D0BCF31913B59103BB6F2C0C98C99EF4C19B9517340B76BFE4EE2194C76C3F3314E021D4B092DB5A32AB7D6E297F2FBEAE45AA28DEFC4DA750FEAD54E020200C3")
+
+// DG14 of an Austrian passport, listing PACE-GM only, with CA and TA (as in
+// document.TestNewDG14AT).
+var dg14PaceGm = utils.HexToBytes("6e82017e3182017a300d060804007f0007020202020101300f060a04007f000702020302020201013012060a04007f0007020204020202010202010d30820142060904007f000702020102308201333081ec06072a8648ce3d02013081e0020101302c06072a8648ce3d0101022100a9fb57dba1eea9bc3e660a909d838d726e3bf623d52620282013481d1f6e5377304404207d5a0975fc2c3057eef67530417affe7fb8055c126dc5c6ce94a4b44f330b5d9042026dc5c6ce94a4b44f330b5d9bbd77cbf958416295cf7e1ce6bccdc18ff8c07b60441048bd2aeb9cb7e57cb2c4b482ffc81b7afb9de27e1e3bd23c23a4453bd9ace3262547ef835c3dac4fd97f8461a14611dc9c27745132ded8e545c1d54c72f046997022100a9fb57dba1eea9bc3e660a909d838d718c397aa3b561a6f7901e0e82974856a7020101034200041983917269ac877c0b61544c2c022000d2a5aba723e2d80141e648b40911dc3459761f27480e4b57181a53d8fe1190ea86c939ac14363178caffc621f0f905c3")
+
+// dg14PaceCamUnknown is dg14PaceCam with its PACE-CAM entry moved to 0.4.0.127.0.7.2.2.4.6.5, an
+// OID under id-PACE-ECDH-CAM that gmrtd does not know.
+var dg14PaceCamUnknown = bytes.Replace(dg14PaceCam, utils.HexToBytes("04007F00070202040602"), utils.HexToBytes("04007F00070202040605"), 1)
+
 func TestCheckAuthenticDocument(t *testing.T) {
 	aaErr := errors.New("AA failed")
 	caErr := errors.New("CA failed")
@@ -1429,9 +1441,12 @@ func TestCheckAuthenticDocument(t *testing.T) {
 	verifyErr := errors.New("Document.Verify failed")
 
 	testCases := []struct {
-		name    string
-		setup   func(s *document.Session)
-		wantErr []error // nil: expect success
+		name     string
+		dg14     []byte // nil: no DG14
+		skipPace bool
+		setup    func(s *document.Session)
+		wantErr  []error // nil: expect success
+		wantMsg  string  // "": not checked
 	}{
 		{
 			name:  "no chip authentication offered",
@@ -1531,12 +1546,105 @@ func TestCheckAuthenticDocument(t *testing.T) {
 			},
 			wantErr: []error{ErrDocumentNotAuthentic, verifyErr},
 		},
+		{
+			// e.g. a clone without PACE-CAM in EF.CardAccess, or without EF.CardAccess
+			name:    "DG14 lists PACE-CAM but the read did not perform it",
+			dg14:    dg14PaceCam,
+			setup:   func(_ *document.Session) {},
+			wantErr: []error{ErrDocumentNotAuthentic},
+			wantMsg: "EF.CardAccess not found",
+		},
+		{
+			// e.g. EF.CardAccess lists PACE-CAM with parameters gmrtd does not support
+			name: "DG14 lists PACE-CAM and PACE is unsupported locally",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.PaceResult, s.PaceErr = &document.PaceResult{Success: false}, fmt.Errorf("[DoPACE] %w", pace.ErrPACEUnsupportedLocally)
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, pace.ErrPACEUnsupportedLocally},
+		},
+		{
+			// e.g. a clone that left PACE-CAM out of EF.CardAccess
+			name: "DG14 lists PACE-CAM and PACE-GM was used",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.PaceResult = &document.PaceResult{Success: true, Oid: oid.OidPaceEcdhGmAesCbcCmac128}
+			},
+			wantErr: []error{ErrDocumentNotAuthentic},
+			wantMsg: "PACE used id-PACE-ECDH-GM-AES-CBC-CMAC-128",
+		},
+		{
+			name: "DG14 lists a PACE-CAM OID gmrtd does not know",
+			dg14: dg14PaceCamUnknown,
+			setup: func(s *document.Session) {
+				s.PaceResult, s.PaceErr = &document.PaceResult{Success: false}, fmt.Errorf("[DoPACE] %w", pace.ErrPACEUnsupportedLocally)
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, pace.ErrPACEUnsupportedLocally},
+		},
+		{
+			name: "DG14 lists PACE-CAM and PACE-CAM succeeds",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.PaceCamResult = &document.PaceCamResult{Success: true}
+			},
+		},
+		{
+			name: "DG14 lists PACE-CAM and CA succeeds after PACE-GM",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.PaceResult = &document.PaceResult{Success: true, Oid: oid.OidPaceEcdhGmAesCbcCmac128}
+				s.ChipAuthResult = &document.ChipAuthResult{Success: true}
+			},
+		},
+		{
+			name: "DG14 lists PACE-CAM and AA succeeds",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult = &document.ActiveAuthResult{Success: true}
+			},
+		},
+		{
+			name: "DG14 lists PACE-CAM and CA fails",
+			dg14: dg14PaceCam,
+			setup: func(s *document.Session) {
+				s.ChipAuthResult, s.ChipAuthErr = &document.ChipAuthResult{Success: false}, caErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, caErr},
+		},
+		{
+			name:     "DG14 lists PACE-CAM and PACE is skipped",
+			dg14:     dg14PaceCam,
+			skipPace: true,
+			setup:    func(_ *document.Session) {},
+		},
+		{
+			name:     "DG14 lists PACE-CAM, PACE is skipped and CA fails",
+			dg14:     dg14PaceCam,
+			skipPace: true,
+			setup: func(s *document.Session) {
+				s.ChipAuthResult, s.ChipAuthErr = &document.ChipAuthResult{Success: false}, caErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, caErr},
+		},
+		{
+			name:  "DG14 lists PACE-GM only",
+			dg14:  dg14PaceGm,
+			setup: func(_ *document.Session) {},
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			reader := requireAuthenticReader(t, &PanicTransceiver{P: "no APDUs expected"})
+			if tc.skipPace {
+				reader.SkipPace()
+			}
 			state := trustedState(t)
+			if tc.dg14 != nil {
+				if err := state.docEx.Document.NewDG(14, tc.dg14); err != nil {
+					t.Fatalf("NewDG(14) error: %s", err)
+				}
+			}
 			tc.setup(&state.docEx.Session)
 
 			err := checkAuthenticDocument(reader, state)
@@ -1550,6 +1658,9 @@ func TestCheckAuthenticDocument(t *testing.T) {
 				if !errors.Is(err, want) {
 					t.Fatalf("expected error wrapping %q, got: %v", want, err)
 				}
+			}
+			if !strings.Contains(err.Error(), tc.wantMsg) {
+				t.Fatalf("expected error containing %q, got: %v", tc.wantMsg, err)
 			}
 		})
 	}
