@@ -227,7 +227,9 @@ func (r *Reader) SetApduMaxLe(maxRead int) error {
 	return nil
 }
 
-// SkipPace configures the reader to skip PACE during document reading
+// SkipPace configures the reader to use BAC even when the chip supports PACE, so it
+// needs an MRZ password. PACE-CAM is skipped too, so RequireAuthenticDocument then
+// only counts AA and CA; see reader.Reader.SkipPace.
 func (r *Reader) SkipPace() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -253,11 +255,11 @@ func (r *Reader) AllowBacFallbackOnPaceError() {
 
 // RequireAuthenticDocument configures ReadDocument to return an error when the
 // data is not trusted (Passive Authentication or Document.Verify failed), or when
-// chip authentication (AA, CA or PACE-CAM) was attempted, or DG14 lists PACE-CAM,
-// but none verifiably succeeded. One method failing is tolerated when another
-// succeeds, and a document offering no chip authentication passes when its data
-// is trusted. A method gmrtd cannot perform counts as failed. The default is off;
-// see reader.Reader.RequireAuthenticDocument.
+// chip authentication (AA, CA or PACE-CAM) was attempted, or DG14 lists PACE-CAM
+// and PACE was not skipped, but none verifiably succeeded. One method failing is
+// tolerated when another succeeds, and a document offering no chip authentication
+// passes when its data is trusted. A method gmrtd cannot perform counts as failed.
+// The default is off; see reader.Reader.RequireAuthenticDocument.
 //
 // The Document is still returned with the error, but gomobile bindings drop a
 // result returned alongside an error, so iOS/Android callers should use

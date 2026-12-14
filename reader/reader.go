@@ -120,9 +120,10 @@ func NewReader(status ReaderStatus, nfc *iso7816.NfcSession, cscaCertPool cms.Ce
 }
 
 // SkipPace configures the reader to use BAC even when the chip supports PACE. BAC needs an
-// MRZ password, so with a CAN, ReadDocument fails with ErrNoSecureMessaging. With
-// RequireAuthenticDocument, a document whose DG14 lists PACE-CAM then passes only if AA or
-// CA succeeds.
+// MRZ password, so with a CAN, ReadDocument fails with ErrNoSecureMessaging. PACE-CAM is
+// skipped with the rest of PACE, so RequireAuthenticDocument then only counts AA and CA,
+// where the document offers them: a document whose only chip authentication is PACE-CAM
+// passes on Passive Authentication alone, and a clone of it is not detected.
 func (reader *Reader) SkipPace() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
@@ -164,11 +165,11 @@ func (reader *Reader) AllowBacFallbackOnPaceError() {
 // itself is chosen from EF.CardAccess, which is not signed, so a clone can leave
 // PACE-CAM out of it, or leave the file out to get BAC. So a document whose DG14
 // lists PACE-CAM is rejected when the read did not perform it and neither AA nor
-// CA succeeded.
+// CA succeeded, unless SkipPace is set: skipping PACE also skips PACE-CAM, which
+// leaves AA and CA.
 //
 // A method the document offers but gmrtd cannot perform (e.g. an unsupported AA
-// signature algorithm, or PACE-CAM when SkipPace is set) counts as failed, so such a
-// genuine document is rejected.
+// signature algorithm) counts as failed, so such a genuine document is rejected.
 //
 // The default is off. The DocumentEx is still returned with the error.
 func (reader *Reader) RequireAuthenticDocument() {
@@ -578,7 +579,8 @@ func checkAuthenticDocument(reader *Reader, state *ReaderState) error {
 			errOrDefault(errors.Join(session.ActiveAuthErr, session.ChipAuthErr, paceCamErr(session)), "no chip authentication method verified"))
 	}
 
-	if dg14ListsPaceCam(state.docEx.Document.Mf.Lds1.Dg14) {
+	// SkipPace is the caller's own choice, not a downgrade, and it skips PACE-CAM with the rest of PACE.
+	if !reader.skipPace && dg14ListsPaceCam(state.docEx.Document.Mf.Lds1.Dg14) {
 		return fmt.Errorf("[checkAuthenticDocument] %w: DG14 lists PACE-CAM, but the read did not perform it", ErrDocumentNotAuthentic)
 	}
 

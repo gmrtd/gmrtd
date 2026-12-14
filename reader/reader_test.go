@@ -1437,10 +1437,11 @@ func TestCheckAuthenticDocument(t *testing.T) {
 	verifyErr := errors.New("Document.Verify failed")
 
 	testCases := []struct {
-		name    string
-		dg14    []byte // nil: no DG14
-		setup   func(s *document.Session)
-		wantErr []error // nil: expect success
+		name     string
+		dg14     []byte // nil: no DG14
+		skipPace bool
+		setup    func(s *document.Session)
+		wantErr  []error // nil: expect success
 	}{
 		{
 			name:  "no chip authentication offered",
@@ -1578,6 +1579,21 @@ func TestCheckAuthenticDocument(t *testing.T) {
 			wantErr: []error{ErrDocumentNotAuthentic, caErr},
 		},
 		{
+			name:     "DG14 lists PACE-CAM and PACE is skipped",
+			dg14:     dg14PaceCam,
+			skipPace: true,
+			setup:    func(_ *document.Session) {},
+		},
+		{
+			name:     "DG14 lists PACE-CAM, PACE is skipped and CA fails",
+			dg14:     dg14PaceCam,
+			skipPace: true,
+			setup: func(s *document.Session) {
+				s.ChipAuthResult, s.ChipAuthErr = &document.ChipAuthResult{Success: false}, caErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, caErr},
+		},
+		{
 			name:  "DG14 lists PACE-GM only",
 			dg14:  dg14PaceGm,
 			setup: func(_ *document.Session) {},
@@ -1587,6 +1603,9 @@ func TestCheckAuthenticDocument(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			reader := requireAuthenticReader(t, &PanicTransceiver{P: "no APDUs expected"})
+			if tc.skipPace {
+				reader.SkipPace()
+			}
 			state := trustedState(t)
 			if tc.dg14 != nil {
 				if err := state.docEx.Document.NewDG(14, tc.dg14); err != nil {
