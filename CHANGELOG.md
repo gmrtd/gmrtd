@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.7](https://github.com/gmrtd/gmrtd/compare/v1.11.6...v1.11.7) (2026-12-14)
+
+
+### Bug Fixes
+
+* **reader:** stop clones hiding PACE-CAM from RequireAuthenticDocument ([#648](https://github.com/gmrtd/gmrtd/issues/648)) ([d40eb4f](https://github.com/gmrtd/gmrtd/commit/d40eb4ff3c3c88f0417b81a73f631566c32c57f2))
+
 ## [1.11.6](https://github.com/gmrtd/gmrtd/compare/v1.11.5...v1.11.6) (2026-12-12)
 
 
