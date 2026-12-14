@@ -153,20 +153,21 @@ func (reader *Reader) AllowBacFallbackOnPaceError() {
 //
 //   - the data is not trusted (DocumentSummary.DataTrusted is false: Passive
 //     Authentication or Document.Verify failed), or
-//   - the document offers chip authentication (AA, CA or PACE-CAM) but none
-//     verifiably succeeded (Session.VerifiedChipAuthStatus is CHIP_AUTH_STATUS_NONE).
+//   - chip authentication (AA, CA or PACE-CAM) was attempted, or DG14 lists PACE-CAM
+//     and SkipPace is not set, but none verifiably succeeded
+//     (Session.VerifiedChipAuthStatus is CHIP_AUTH_STATUS_NONE).
 //
 // A failure of one method is tolerated when another succeeds, and a document that
 // offers no chip authentication method passes when its data is trusted: AA, CA and
 // PACE-CAM are optional in ICAO 9303.
 //
-// What a document offers comes from data group files that Passive Authentication
-// covers, so a clone cannot hide it: DG15 for AA, DG14 for CA and PACE-CAM. PACE
-// itself is chosen from EF.CardAccess, which is not signed, so a clone can leave
-// PACE-CAM out of it, or leave the file out to get BAC. So a document whose DG14
-// lists PACE-CAM is rejected when the read did not perform it and neither AA nor
-// CA succeeded, unless SkipPace is set: skipping PACE also skips PACE-CAM, which
-// leaves AA and CA.
+// AA and CA are attempted when DG15 and DG14 offer them, and Passive Authentication
+// covers both files, so a clone cannot hide them. PACE is chosen from EF.CardAccess,
+// which is not signed, so a clone can leave PACE-CAM out of it, or leave the file out
+// to get BAC; checking DG14 for PACE-CAM catches both. A document that lists PACE-CAM
+// only in EF.CardAccess and EF.CardSecurity is not covered, since neither file is in
+// EF.SOD and a clone can leave both out. SkipPace skips PACE-CAM with the rest of
+// PACE, which leaves AA and CA.
 //
 // A method the document offers but gmrtd cannot perform (e.g. an unsupported AA
 // signature algorithm) counts as failed, so such a genuine document is rejected.
@@ -581,22 +582,39 @@ func checkAuthenticDocument(reader *Reader, state *ReaderState) error {
 
 	// SkipPace is the caller's own choice, not a downgrade, and it skips PACE-CAM with the rest of PACE.
 	if !reader.skipPace && dg14ListsPaceCam(state.docEx.Document.Mf.Lds1.Dg14) {
-		return fmt.Errorf("[checkAuthenticDocument] %w: DG14 lists PACE-CAM, but the read did not perform it", ErrDocumentNotAuthentic)
+		return fmt.Errorf("[checkAuthenticDocument] %w: DG14 lists PACE-CAM, but the read did not perform it: %w", ErrDocumentNotAuthentic,
+			paceCamSkipCause(session))
 	}
 
 	return nil
 }
 
-// dg14ListsPaceCam reports whether DG14 lists a PACE-CAM configuration. PACE is chosen from
-// EF.CardAccess, which is not signed, and Document.Verify only checks that DG14 contains what
-// EF.CardAccess lists, so a clone can hide PACE-CAM from the read but not from DG14.
+// dg14ListsPaceCam reports whether DG14 lists a PACE-CAM configuration, including one gmrtd
+// cannot perform, which counts as failed. PACE is chosen from EF.CardAccess, which is not
+// signed, and Document.Verify only checks that DG14 contains what EF.CardAccess lists, so a
+// clone can hide PACE-CAM from the read but not from DG14.
 func dg14ListsPaceCam(dg14 *document.DG14) bool {
 	if dg14 == nil || dg14.SecInfos == nil {
 		return false
 	}
 	return slices.ContainsFunc(dg14.SecInfos.PaceInfos, func(info document.PaceInfo) bool {
-		return isPaceCamOid(info.Protocol)
+		return oid.OidHasPrefix(info.Protocol, oid.OidPaceEcdhCam)
 	})
+}
+
+// paceCamSkipCause says why a read whose DG14 lists PACE-CAM did not perform it, so that a
+// genuine document gmrtd could not run PACE-CAM on can be told from a clone hiding it. A
+// PACE-CAM that was tried and failed is reported as an attempt instead (see paceCamErr).
+func paceCamSkipCause(session *document.Session) error {
+	switch {
+	case session.PaceErr != nil:
+		return session.PaceErr
+	case session.PaceResult != nil:
+		return fmt.Errorf("PACE used %s", oid.OidDesc(session.PaceResult.Oid))
+	default:
+		// DoPACE returns neither a result nor an error only when EF.CardAccess is absent.
+		return errors.New("EF.CardAccess not found")
+	}
 }
 
 // chipAuthAttempted reports whether AA, CA or PACE-CAM was attempted; each records neither a

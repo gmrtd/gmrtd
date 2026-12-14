@@ -54,7 +54,7 @@ The caller supplies either MRZ or CAN; **gmrtd negotiates and executes the appro
 
 Access control fails closed. `ReadDocument` returns an error, before any LDS file is read, when PACE fails (unless `AllowBacFallbackOnPaceError()` is set), when BAC fails, or when no secure messaging is established at all (for example a CAN read with PACE skipped or unavailable, since BAC needs the MRZ; this error wraps `reader.ErrNoSecureMessaging`). `Session.PaceErr` and `Session.BacErr` still record the cause. gomobile bindings only carry the error message, so iOS and Android apps can call `mobile.Reader.LastReadError()` to tell these cases apart (`READ_ERROR_ACCESS_CONTROL_FAILED`, usually a wrong MRZ or CAN, versus `READ_ERROR_NO_SECURE_MESSAGING`, where the MRZ is needed instead).
 
-When EF.CardAccess is missing, gmrtd uses BAC, as ICAO 9303 specifies. EF.CardAccess isn't signed, so an attacker who can interfere with the NFC link during a read can hide it and force BAC on a document that also accepts BAC. That weakens the privacy of the read, since BAC keys come from the MRZ and a recording of the read can be decrypted offline by guessing it. It doesn't help a clone pass: Passive Authentication is unaffected, and `RequireAuthenticDocument()` takes the chip authentication a document offers from its signed data groups (see below).
+When EF.CardAccess is missing, gmrtd uses BAC, as ICAO 9303 specifies. EF.CardAccess isn't signed, so an attacker who can interfere with the NFC link during a read can hide it and force BAC on a document that also accepts BAC. That weakens the privacy of the read, since BAC keys come from the MRZ and a recording of the read can be decrypted offline by guessing it. With `RequireAuthenticDocument()`, it doesn't help a clone pass: Passive Authentication is unaffected, and the chip authentication a document lists in its signed data groups (DG14 or DG15) is still required (see below). Without it, a clone of a PACE-CAM document that hides EF.CardAccess gets a successful read, with trusted data and no chip authentication.
 
 # 📦 Features
 - ✅ BAC (MRZ)
@@ -108,7 +108,8 @@ go run ./cmd/gmrtd-reader --can <CAN>
 --skipPace
 
 # fail unless the data is trusted (Passive Authentication) and, where the chip
-# offers AA/CA/PACE-CAM, at least one of them verified
+# offers AA/CA/PACE-CAM, at least one of them verified (with --skipPace,
+# PACE-CAM is not checked)
 --requireAuthenticDocument
 ```
 
@@ -208,7 +209,7 @@ In these cases:
 
 Cloneability does not imply that the physical document can be trivially forged.
 
-By default `ReadDocument` only records chip authentication failures in the session. To get an error instead, call `RequireAuthenticDocument()` on the reader (`reader.Reader` or `mobile.Reader`): `ReadDocument` then fails with `reader.ErrDocumentNotAuthentic` when the data isn't trusted, or when AA, CA or PACE-CAM was attempted, or DG14 lists PACE-CAM, and none verified. DG14 is signed, unlike EF.CardAccess, which PACE is chosen from, so a clone can't hide PACE-CAM from this check. `SkipPace()` skips PACE-CAM with the rest of PACE, so only AA and CA count then. A document that offers none of them still passes, since its data is trusted. The rejected document is still returned with the error. gomobile bindings drop it, so iOS and Android apps get it from `mobile.Reader.RejectedDocument()` instead, for example to show the trust chain behind the rejection.
+By default `ReadDocument` only records chip authentication failures in the session. To get an error instead, call `RequireAuthenticDocument()` on the reader (`reader.Reader` or `mobile.Reader`): `ReadDocument` then fails with `reader.ErrDocumentNotAuthentic` when the data isn't trusted, or when AA, CA or PACE-CAM was attempted, or DG14 lists PACE-CAM, and none verified. DG14 is signed, unlike EF.CardAccess, which PACE is chosen from, so a clone can't hide PACE-CAM from this check if DG14 lists it; a document that lists PACE-CAM only in EF.CardAccess and EF.CardSecurity isn't covered. `SkipPace()` skips PACE-CAM with the rest of PACE, so only AA and CA count then. A document that offers none of them still passes, since its data is trusted. The rejected document is still returned with the error. gomobile bindings drop it, so iOS and Android apps get it from `mobile.Reader.RejectedDocument()` instead, for example to show the trust chain behind the rejection.
 
 # 🛡 CSCA Trust Stores
 For convenience and interoperability testing, gmrtd includes built-in CSCA trust anchors sourced from:

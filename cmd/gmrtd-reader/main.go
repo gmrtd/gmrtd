@@ -70,7 +70,7 @@ func cmdParams(args []string) (pass *password.Password, debug bool, opts readOpt
 	skipPaceFlag := fs.Bool("skipPace", false, "Skip PACE")
 	skipImagesFlag := fs.Bool("skipImages", false, "Skip image data groups (DG2, DG7)")
 	allowBacFallbackOnPaceErrorFlag := fs.Bool("allowBacFallbackOnPaceError", false, "Allow BAC after a PACE error (default: fail closed)")
-	requireAuthenticDocumentFlag := fs.Bool("requireAuthenticDocument", false, "Fail unless the data is trusted and, where the document offers chip authentication, at least one method verified")
+	requireAuthenticDocumentFlag := fs.Bool("requireAuthenticDocument", false, "Fail unless the data is trusted and, where the document offers chip authentication, at least one method verified (with -skipPace, PACE-CAM is not checked)")
 	sampleDocFlag := fs.Bool("sampleDoc", false, "Generate the HTML report from static sample data instead of reading a card")
 
 	if err := fs.Parse(args); err != nil {
