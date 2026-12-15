@@ -446,8 +446,13 @@ func deriveSessionKeys(curve *elliptic.Curve, termKeypair cryptoutils.EcKeypair,
 //   - MSE:Set KAT, when the algorithm was inferred and the mode is 3DES-CBC
 //   - otherwise MSE:Set AT followed by GENERAL AUTHENTICATE, restarted once from MSE:Set AT
 //     if the chip rejects the extended Le of GENERAL AUTHENTICATE
+//   - in 3DES mode, if the chip refuses MSE:Set AT with a status word, MSE:Set KAT. Some 3DES
+//     chips implement only MSE:Set KAT, and both routes derive the same session keys. Transport
+//     and secure messaging failures are not retried.
 func (chipAuth *ChipAuth) doCaKeyAgreement(curve *elliptic.Curve, termKeypair cryptoutils.EcKeypair, params *ChipAuthParams) error {
-	if params.AlgInferred && params.Info.Protocol.Equal(oid.OidCaEcdh3DesCbcCbc) {
+	is3DES := params.Info.Protocol.Equal(oid.OidCaEcdh3DesCbcCbc)
+
+	if params.AlgInferred && is3DES {
 		if err := chipAuth.doMseSetKAT(curve, termKeypair, params.Info); err != nil {
 			return fmt.Errorf("[doCaEcdh] doMseSetKAT error: %w", err)
 		}
@@ -461,6 +466,17 @@ func (chipAuth *ChipAuth) doCaKeyAgreement(curve *elliptic.Curve, termKeypair cr
 		slog.Warn("[doCaEcdh] extended Le rejected, restarting Chip Authentication with short Le")
 		err = chipAuth.doMseSetATAndGeneralAuthenticate(curve, termKeypair, params.Info)
 	}
+
+	var refused *iso7816.StatusError
+	if is3DES && errors.As(err, &refused) && refused.Command == iso7816.CmdMseSetAT {
+		slog.Warn("[doCaEcdh] MSE:Set AT refused in 3DES mode, falling back to MSE:Set KAT", "status", fmt.Sprintf("%04x", refused.Status))
+		if errKAT := chipAuth.doMseSetKAT(curve, termKeypair, params.Info); errKAT != nil {
+			// both refusals are wrapped; errors.As finds the MSE:Set AT one first
+			return fmt.Errorf("%w; [doCaEcdh] MSE:Set KAT fallback: %w", err, errKAT)
+		}
+		return nil
+	}
+
 	return err
 }
 

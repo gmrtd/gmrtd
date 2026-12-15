@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/elliptic"
 	"encoding/asn1"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"github.com/gmrtd/gmrtd/internal/testlog"
 	"log"
@@ -465,6 +467,11 @@ func TestChipAuthDE(t *testing.T) {
 	}
 }
 
+// myDG14Hex is the DG14 of the MY passport session recorded in TestChipAuthMY:
+// id-CA-ECDH-3DES-CBC-CBC version 1, an ECDH key with explicit brainpoolP256r1
+// parameters, and no key ID.
+const myDG14Hex = "6E82016A3182016630820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A702010103420004A04F85AFDFC316FB5E9F33F94CA45837D20D9D91AD5002307C3F124B6EF5B92565D018A6B7F69DB73976BFBB4278757405C64E96104D161649E8A94078EAEFCE300F060A04007F00070202030201020101300D060804007F0007020202020101"
+
 func TestChipAuthMY(t *testing.T) {
 	// CA test extracted from actual session with MY passport
 	// 		DG14 CA entry         : 0.4.0.127.0.7.2.2.3.2.1 (id-CA-ECDH-3DES-CBC-CBC)
@@ -472,7 +479,7 @@ func TestChipAuthMY(t *testing.T) {
 	//
 	// NB no key-id is specified
 
-	dg14bytes := utils.HexToBytes("6E82016A3182016630820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A702010103420004A04F85AFDFC316FB5E9F33F94CA45837D20D9D91AD5002307C3F124B6EF5B92565D018A6B7F69DB73976BFBB4278757405C64E96104D161649E8A94078EAEFCE300F060A04007F00070202030201020101300D060804007F0007020202020101")
+	dg14bytes := utils.HexToBytes(myDG14Hex)
 
 	var err error
 	var doc *document.Document = &document.Document{}
@@ -1423,5 +1430,176 @@ func TestChipAuthRejectsLegacySetKAT(t *testing.T) {
 	entries := nfc.ApduLog().Entries
 	if len(entries) != 1 || !bytes.HasPrefix(entries[0].Tx, utils.HexToBytes("002241A6")) {
 		t.Fatal("expected only MSE:Set KAT")
+	}
+}
+
+// mySetKATChip plays the MY chip from TestChipAuthMY as if it refused MSE:Set AT and
+// implemented MSE:Set KAT instead. It protects its status words with the recorded BAC
+// session's MAC key, so they pass secure messaging, and answers the protected SELECT of
+// DG14 with the recorded response: MSE:Set KAT ends with the same session keys as
+// MSE:Set AT, so that response confirms the KAT route.
+type mySetKATChip struct {
+	ssc          uint64
+	setATRaw     []byte // when set, sent verbatim in reply to MSE:Set AT
+	setATStatus  string // otherwise, the protected status for MSE:Set AT
+	setKATStatus string // protected status for MSE:Set KAT
+	sent         []string
+}
+
+func newMySetKATChip() *mySetKATChip {
+	return &mySetKATChip{ssc: binary.BigEndian.Uint64(utils.HexToBytes(myBACSSC))}
+}
+
+const (
+	myBACKsEnc = "896de34a942c7076fec207207acb79c2"
+	myBACKsMac = "d6c47ff4677ac8ae91cb49f4ce673432"
+	myBACSSC   = "9646c154bfb7be79"
+)
+
+func (chip *mySetKATChip) protectedStatus(status string) []byte {
+	chip.ssc += 2 // one for the command, one for the response
+	ssc := binary.BigEndian.AppendUint64(nil, chip.ssc)
+	do99 := append([]byte{0x99, 0x02}, utils.HexToBytes(status)...)
+	mac, err := cryptoutils.ISO9797RetailMacDes(utils.HexToBytes(myBACKsMac), cryptoutils.ISO9797Method2Pad(append(ssc, do99...), cryptoutils.DES_BLOCK_SIZE_BYTES))
+	if err != nil {
+		panic(err)
+	}
+	rsp := append(do99, 0x8E, byte(len(mac)))
+	rsp = append(rsp, mac...)
+	return append(rsp, utils.HexToBytes(status)...)
+}
+
+func (chip *mySetKATChip) Transceive(_, ins, p1, p2 int, _ []byte, _ int, encoded []byte) []byte {
+	chip.sent = append(chip.sent, fmt.Sprintf("%02X%02X%02X", ins, p1, p2))
+	switch {
+	case ins == int(iso7816.INS_MANAGE_SE) && p2 == 0xA4:
+		if chip.setATRaw != nil {
+			return chip.setATRaw
+		}
+		return chip.protectedStatus(chip.setATStatus)
+	case ins == int(iso7816.INS_MANAGE_SE) && p2 == 0xA6:
+		return chip.protectedStatus(chip.setKATStatus)
+	case bytes.Equal(encoded, utils.HexToBytes("0CA4020C1587090106904D37288D69488E08A13B74E87B87E44600")):
+		return utils.HexToBytes("990290008E08C2BF01FDDD1D599D9000")
+	}
+	return utils.HexToBytes("6A82")
+}
+
+// newMyChipAuth sets up Chip Authentication for the MY sample from TestChipAuthMY over the
+// given chip, inside the recorded BAC session and with the recorded terminal key pair.
+func newMyChipAuth(t *testing.T, chip iso7816.Transceiver) (*ChipAuth, *iso7816.NfcSession, *iso7816.SecureMessaging, *document.Document) {
+	t.Helper()
+	doc := &document.Document{}
+	if err := doc.NewDG(14, utils.HexToBytes(myDG14Hex)); err != nil {
+		t.Fatal(err)
+	}
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes(myBACKsEnc), utils.HexToBytes(myBACKsMac))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sm.SetSSC(utils.HexToBytes(myBACSSC)); err != nil {
+		t.Fatal(err)
+	}
+	nfc := iso7816.NewNfcSession(chip)
+	nfc.SetSecureMessaging(sm)
+	ca := NewChipAuth(nfc, doc)
+	ca.keyGeneratorEc = func(elliptic.Curve) cryptoutils.EcKeypair {
+		return cryptoutils.NewEcKeypair(
+			utils.HexToBytes("3a31f4e18418312fcb40f3efbe719182c046a9719e1ed8c376197aa9e8ed7465"),
+			utils.HexToBytes("3da6d3b923689b96aa65d744f1bd1537fcf1f8a5dd9bc6b01d7b30fc1812645b"),
+			utils.HexToBytes("510cb66bed899c67a802a7881313e4bca87055cde3cf615efdbadbb64bc32462"))
+	}
+	return ca, nfc, sm, doc
+}
+
+// assertCommandOrder checks the INS P1 P2 of every command the chip received, including
+// those whose exchange failed (and so never reached the APDU log).
+func assertCommandOrder(t *testing.T, chip *mySetKATChip, commands ...string) {
+	t.Helper()
+	if !reflect.DeepEqual(chip.sent, commands) {
+		t.Errorf("chip received %v, want %v", chip.sent, commands)
+	}
+}
+
+func TestChipAuth3DESFallsBackToSetKATWhenSetATRefused(t *testing.T) {
+	chip := newMySetKATChip()
+	chip.setATStatus, chip.setKATStatus = "6A88", "9000"
+	ca, nfc, _, doc := newMyChipAuth(t, chip)
+
+	result, err := ca.DoChipAuth()
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+	if result == nil || !result.Success {
+		t.Fatal("expected Chip Authentication to succeed through MSE:Set KAT")
+	}
+	assertCommandOrder(t, chip, "2241A4", "2241A6", "A4020C")
+
+	// same evidence and session keys as the MSE:Set AT route in TestChipAuthMY
+	if !bytes.Equal(result.Evidence.SmRapdu, utils.HexToBytes("990290008e08c2bf01fddd1d599d9000")) ||
+		!bytes.Equal(result.Evidence.SmSsc, utils.HexToBytes("0000000000000002")) {
+		t.Errorf("unexpected evidence: %+v", result.Evidence)
+	}
+	verifyResult, err := VerifyEvidence(doc, result.Evidence)
+	if err != nil || verifyResult == nil || !verifyResult.Success {
+		t.Errorf("VerifyEvidence did not accept the MSE:Set KAT evidence: %v", err)
+	}
+	smExp, err := iso7816.NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("75b95468910849cdf1a1a2ae5452ce9b"), utils.HexToBytes("cd0bef85d5a82a7ae0fbc12368a41fef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := smExp.SetSSC(utils.HexToBytes("0000000000000002")); err != nil {
+		t.Fatal(err)
+	}
+	if smAct, ok := nfc.SM().(*iso7816.SecureMessaging); !ok || !smExp.Equal(*smAct) {
+		t.Error("SM (Post) state differs to expected")
+	}
+}
+
+func TestChipAuth3DESReportsBothRefusals(t *testing.T) {
+	chip := newMySetKATChip()
+	chip.setATStatus, chip.setKATStatus = "6A88", "6A80"
+	ca, nfc, sm, _ := newMyChipAuth(t, chip)
+
+	result, err := ca.DoChipAuth()
+	if err == nil ||
+		!strings.Contains(err.Error(), "MSE:Set AT failed (Status:6a88)") ||
+		!strings.Contains(err.Error(), "MSE:Set KAT failed (Status:6a80)") {
+		t.Fatalf("expected both the MSE:Set AT and MSE:Set KAT refusals, got %v", err)
+	}
+	// errors.As finds the MSE:Set AT refusal first
+	var statusErr *iso7816.StatusError
+	if !errors.As(err, &statusErr) || statusErr.Command != iso7816.CmdMseSetAT || statusErr.Status != 0x6A88 {
+		t.Errorf("expected errors.As to find the MSE:Set AT refusal (6A88), got %v", err)
+	}
+	if result == nil || result.Success || result.Evidence != nil || nfc.SM() != sm {
+		t.Fatal("refused MSE:Set KAT produced CA success, evidence, or replacement session keys")
+	}
+	assertCommandOrder(t, chip, "2241A4", "2241A6")
+}
+
+func TestChipAuth3DESDoesNotFallBackOnBrokenExchange(t *testing.T) {
+	testCases := []struct {
+		name     string
+		setATRaw []byte
+	}{
+		{name: "transport error", setATRaw: []byte{}},
+		{name: "unprotected status", setATRaw: utils.HexToBytes("6A88")},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			chip := newMySetKATChip()
+			chip.setATRaw, chip.setKATStatus = tc.setATRaw, "9000"
+			ca, nfc, sm, _ := newMyChipAuth(t, chip)
+
+			result, err := ca.DoChipAuth()
+			if err == nil {
+				t.Fatal("expected Chip Authentication to fail")
+			}
+			if result == nil || result.Success || nfc.SM() != sm {
+				t.Fatal("broken MSE:Set AT exchange produced CA success or replacement session keys")
+			}
+			assertCommandOrder(t, chip, "2241A4")
+		})
 	}
 }
