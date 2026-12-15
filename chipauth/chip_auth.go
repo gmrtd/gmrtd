@@ -352,10 +352,9 @@ func (chipAuth *ChipAuth) doMseSetKAT(curve *elliptic.Curve, termKeypair cryptou
 	}
 
 	// MSE:Set KAT (0x41A6: Set Key Agreement Template for computation)
-	// NB same as 'MseSetAT'
-	err := (*chipAuth.nfcSession).MseSetAT(0x41, 0xA6, nodes.Encode())
+	err := (*chipAuth.nfcSession).MseSetKAT(nodes.Encode())
 	if err != nil {
-		return fmt.Errorf("[doMseSetKAT] MseSetAT error: %w", err)
+		return fmt.Errorf("[doMseSetKAT] MseSetKAT error: %w", err)
 	}
 
 	return nil

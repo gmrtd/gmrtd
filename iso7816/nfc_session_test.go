@@ -398,6 +398,63 @@ func TestMseSetATErrors(t *testing.T) {
 	}
 }
 
+func TestMseSetATRefusedReturnsStatusError(t *testing.T) {
+	nfcSession := NewNfcSession(&StaticTransceiver{utils.HexToBytes("6A88")})
+
+	err := nfcSession.MseSetAT(0x41, 0xa4, utils.HexToBytes("800a04007f00070202030201"))
+
+	var statusErr *StatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("expected a *StatusError, got %v", err)
+	}
+	if statusErr.Command != "MSE:Set AT" || statusErr.Status != 0x6A88 {
+		t.Errorf("unexpected StatusError: %+v", statusErr)
+	}
+	if got, want := err.Error(), "MSE:Set AT failed (Status:6a88)"; got != want {
+		t.Errorf("error text changed: got %q, want %q", got, want)
+	}
+}
+
+func TestMseSetATTransportErrorIsNotStatusError(t *testing.T) {
+	nfcSession := NewNfcSession(&StaticTransceiver{nil})
+
+	err := nfcSession.MseSetAT(0x41, 0xa4, utils.HexToBytes("800a04007f00070202030201"))
+
+	var statusErr *StatusError
+	if err == nil || errors.As(err, &statusErr) {
+		t.Fatalf("expected a non-status error, got %v", err)
+	}
+}
+
+func TestMseSetKATHappy(t *testing.T) {
+	var transceiver MockTransceiver
+	transceiver.AddReqRsp("002241a603840102", "9000")
+
+	nfcSession := NewNfcSession(&transceiver)
+
+	if err := nfcSession.MseSetKAT(utils.HexToBytes("840102")); err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+	entries := nfcSession.ApduLog().Entries
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].Desc, "MSE:Set KAT") {
+		t.Errorf("expected one APDU logged as MSE:Set KAT, got %+v", entries)
+	}
+}
+
+func TestMseSetKATRefusedReturnsStatusError(t *testing.T) {
+	nfcSession := NewNfcSession(&StaticTransceiver{utils.HexToBytes("6A80")})
+
+	err := nfcSession.MseSetKAT(utils.HexToBytes("840102"))
+
+	var statusErr *StatusError
+	if !errors.As(err, &statusErr) || statusErr.Command != "MSE:Set KAT" || statusErr.Status != 0x6A80 {
+		t.Fatalf("expected a MSE:Set KAT StatusError with status 6A80, got %v", err)
+	}
+	if got, want := err.Error(), "MSE:Set KAT failed (Status:6a80)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestSelectMF(t *testing.T) {
 	testCases := []struct {
 		transceiver Transceiver

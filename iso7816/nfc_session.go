@@ -231,19 +231,48 @@ func (nfc *NfcSession) doAuthAPDU(cla byte, ins byte, data []byte, desc string) 
 	return nil, fmt.Errorf("[doAuthAPDU] %s: %w", desc, ErrExtendedLeRejected)
 }
 
+// Command names carried by StatusError.Command.
+const (
+	CmdMseSetAT  = "MSE:Set AT"
+	CmdMseSetKAT = "MSE:Set KAT"
+)
+
+// StatusError reports a command that reached the chip and was refused with a status word
+// other than 9000. It is currently returned by MseSetAT and MseSetKAT. Transport and secure
+// messaging failures are not StatusErrors, so callers can use errors.As to tell a refusal
+// by the chip apart from a broken exchange.
+type StatusError struct {
+	Command string // e.g. "MSE:Set AT"
+	Status  uint16
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("%s failed (Status:%x)", e.Command, e.Status)
+}
+
 // MseSetAT sends MANAGE SECURITY ENVIRONMENT with the given P1, P2 and data, e.g. MSE:Set AT
-// to select the PACE or Chip Authentication protocol. It returns an error if the status is
-// not 9000.
-func (nfc *NfcSession) MseSetAT(p1 uint8, p2 uint8, data []byte) (err error) {
+// to select the PACE or Chip Authentication protocol. It returns a *StatusError if the chip
+// answers with a status other than 9000.
+func (nfc *NfcSession) MseSetAT(p1 uint8, p2 uint8, data []byte) error {
+	return nfc.mseSet(CmdMseSetAT, "MseSetAT", p1, p2, data)
+}
+
+// MseSetKAT sends MSE:Set KAT (P1/P2 41A6), which sets the key agreement template for
+// Chip Authentication in 3DES mode. It returns a *StatusError if the chip answers with a
+// status other than 9000.
+func (nfc *NfcSession) MseSetKAT(data []byte) error {
+	return nfc.mseSet(CmdMseSetKAT, "MseSetKAT", 0x41, 0xA6, data)
+}
+
+func (nfc *NfcSession) mseSet(command string, caller string, p1 uint8, p2 uint8, data []byte) error {
 	cApdu := NewCApdu(0x00, INS_MANAGE_SE, p1, p2, data, 0)
 
-	var rApdu *RApdu
-	rApdu, err = nfc.DoAPDU(cApdu, fmt.Sprintf("MSE:Set AT (p1:%02x,p2:%02x)", p1, p2))
+	rApdu, err := nfc.DoAPDU(cApdu, fmt.Sprintf("%s (p1:%02x,p2:%02x)", command, p1, p2))
 	if err != nil {
-		return fmt.Errorf("[MseSetAT] DoAPDU error: %w", err)
+		return fmt.Errorf("[%s] DoAPDU error: %w", caller, err)
 	}
 	if !rApdu.IsSuccess() {
-		return fmt.Errorf("MSE:Set AT failed (Status:%x)", rApdu.Status)
+		return &StatusError{Command: command, Status: rApdu.Status}
 	}
 
 	return nil

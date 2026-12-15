@@ -1414,7 +1414,7 @@ func TestChipAuthRejectsLegacySetKAT(t *testing.T) {
 	sm := recordedFRSecureMessaging(t)
 	nfc.SetSecureMessaging(sm)
 	result, err := NewChipAuth(nfc, &doc).DoChipAuth()
-	if err == nil || !strings.Contains(err.Error(), "MSE:Set AT failed (Status:6a80)") {
+	if err == nil || !strings.Contains(err.Error(), "MSE:Set KAT failed (Status:6a80)") {
 		t.Fatalf("expected the chip's protected rejection, got %v", err)
 	}
 	if result == nil || result.Success || result.Evidence != nil || nfc.SM() != sm {
