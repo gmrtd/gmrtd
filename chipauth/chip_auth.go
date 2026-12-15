@@ -441,9 +441,30 @@ func deriveSessionKeys(curve *elliptic.Curve, termKeypair cryptoutils.EcKeypair,
 	return ksEnc, ksMac
 }
 
-// performs Chip Authentication in ECDH mode
-// NB we currently implement the AES (2) APDU approach, which should also work for TDES
-//   - we also have special-case handling where we use MSE-SetKAT if the algorithm was inferred and the mode is 3DES-CBC
+// doCaKeyAgreement sends the Chip Authentication commands that hand the terminal's ephemeral
+// public key to the chip (ICAO 9303-11 6.2.4):
+//   - MSE:Set KAT, when the algorithm was inferred and the mode is 3DES-CBC
+//   - otherwise MSE:Set AT followed by GENERAL AUTHENTICATE, restarted once from MSE:Set AT
+//     if the chip rejects the extended Le of GENERAL AUTHENTICATE
+func (chipAuth *ChipAuth) doCaKeyAgreement(curve *elliptic.Curve, termKeypair cryptoutils.EcKeypair, params *ChipAuthParams) error {
+	if params.AlgInferred && params.Info.Protocol.Equal(oid.OidCaEcdh3DesCbcCbc) {
+		if err := chipAuth.doMseSetKAT(curve, termKeypair, params.Info); err != nil {
+			return fmt.Errorf("[doCaEcdh] doMseSetKAT error: %w", err)
+		}
+		return nil
+	}
+
+	err := chipAuth.doMseSetATAndGeneralAuthenticate(curve, termKeypair, params.Info)
+	if errors.Is(err, iso7816.ErrExtendedLeRejected) {
+		// the chip may have aborted CA when rejecting the extended Le, so restart from
+		// MSE:Set AT - the session now uses a short Le for GENERAL AUTHENTICATE
+		slog.Warn("[doCaEcdh] extended Le rejected, restarting Chip Authentication with short Le")
+		err = chipAuth.doMseSetATAndGeneralAuthenticate(curve, termKeypair, params.Info)
+	}
+	return err
+}
+
+// performs Chip Authentication in ECDH mode (see doCaKeyAgreement for the commands sent)
 func (chipAuth *ChipAuth) doCaEcdh(params *ChipAuthParams) (evidence *caEcdhEvidence, err error) {
 	slog.Debug("doCaEcdh", "OID", params.Info.Protocol.String())
 
@@ -466,22 +487,8 @@ func (chipAuth *ChipAuth) doCaEcdh(params *ChipAuthParams) (evidence *caEcdhEvid
 
 	slog.Debug("doCaEcdh", "algInferred", params.AlgInferred)
 
-	if params.AlgInferred && params.Info.Protocol.Equal(oid.OidCaEcdh3DesCbcCbc) {
-		err = chipAuth.doMseSetKAT(curve, termKeypair, params.Info)
-		if err != nil {
-			return nil, fmt.Errorf("[doCaEcdh] doMseSetKAT error: %w", err)
-		}
-	} else {
-		err = chipAuth.doMseSetATAndGeneralAuthenticate(curve, termKeypair, params.Info)
-		if errors.Is(err, iso7816.ErrExtendedLeRejected) {
-			// the chip may have aborted CA when rejecting the extended Le, so restart from
-			// MSE:Set AT - the session now uses a short Le for GENERAL AUTHENTICATE
-			slog.Warn("[doCaEcdh] extended Le rejected, restarting Chip Authentication with short Le")
-			err = chipAuth.doMseSetATAndGeneralAuthenticate(curve, termKeypair, params.Info)
-		}
-		if err != nil {
-			return nil, err
-		}
+	if err = chipAuth.doCaKeyAgreement(curve, termKeypair, params); err != nil {
+		return nil, err
 	}
 
 	ksEnc, ksMac := deriveSessionKeys(curve, termKeypair, chipPubKey, params.AlgInfo)
