@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.8](https://github.com/gmrtd/gmrtd/compare/v1.11.7...v1.11.8) (2026-12-16)
+
+
+### Bug Fixes
+
+* **chipauth:** don't report a broken MSE:Set KAT fallback as a refusal ([#656](https://github.com/gmrtd/gmrtd/issues/656)) ([ad65cce](https://github.com/gmrtd/gmrtd/commit/ad65cce0e6d54690c056251d0832a12a61cb89ef))
+* **chipauth:** fall back to MSE:Set KAT when a 3DES chip refuses MSE:Set AT ([#653](https://github.com/gmrtd/gmrtd/issues/653)) ([e7f3b59](https://github.com/gmrtd/gmrtd/commit/e7f3b5954935e60629df38b4b50ae4aebb5fdf2e))
+
 ## [1.11.7](https://github.com/gmrtd/gmrtd/compare/v1.11.6...v1.11.7) (2026-12-14)
 
 
