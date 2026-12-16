@@ -471,13 +471,23 @@ func (chipAuth *ChipAuth) doCaKeyAgreement(curve *elliptic.Curve, termKeypair cr
 	if is3DES && errors.As(err, &refused) && refused.Command == iso7816.CmdMseSetAT {
 		slog.Warn("[doCaEcdh] MSE:Set AT refused in 3DES mode, falling back to MSE:Set KAT", "status", fmt.Sprintf("%04x", refused.Status))
 		if errKAT := chipAuth.doMseSetKAT(curve, termKeypair, params.Info); errKAT != nil {
-			// both refusals are wrapped; errors.As finds the MSE:Set AT one first
-			return fmt.Errorf("%w; [doCaEcdh] MSE:Set KAT fallback: %w", err, errKAT)
+			return katFallbackError(err, errKAT)
 		}
 		return nil
 	}
 
 	return err
+}
+
+// katFallbackError reports a failed MSE:Set KAT fallback along with the MSE:Set AT refusal that
+// led to it. The refusal is wrapped only if MSE:Set KAT was refused too: when the MSE:Set KAT
+// exchange broke, errors.As must not find a StatusError, which would report a refusal by the chip.
+func katFallbackError(errSetAT, errSetKAT error) error {
+	var refused *iso7816.StatusError
+	if errors.As(errSetKAT, &refused) {
+		return fmt.Errorf("%w; [doCaEcdh] MSE:Set KAT fallback: %w", errSetAT, errSetKAT)
+	}
+	return fmt.Errorf("%v; [doCaEcdh] MSE:Set KAT fallback: %w", errSetAT, errSetKAT)
 }
 
 // performs Chip Authentication in ECDH mode (see doCaKeyAgreement for the commands sent)

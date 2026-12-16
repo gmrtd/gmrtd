@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -398,60 +399,71 @@ func TestMseSetATErrors(t *testing.T) {
 	}
 }
 
-func TestMseSetATRefusedReturnsStatusError(t *testing.T) {
-	nfcSession := NewNfcSession(&StaticTransceiver{utils.HexToBytes("6A88")})
-
-	err := nfcSession.MseSetAT(0x41, 0xa4, utils.HexToBytes("800a04007f00070202030201"))
-
-	var statusErr *StatusError
-	if !errors.As(err, &statusErr) {
-		t.Fatalf("expected a *StatusError, got %v", err)
+func TestMseSetStatusError(t *testing.T) {
+	// the data Chip Authentication sends for the MY passport recorded in chipauth.TestChipAuthMY:
+	// the id-CA-ECDH-3DES-CBC-CBC OID for MSE:Set AT, and the terminal public key for MSE:Set KAT
+	const setATData = "800a04007f00070202030201"
+	const setKATData = "914104" +
+		"3da6d3b923689b96aa65d744f1bd1537fcf1f8a5dd9bc6b01d7b30fc1812645b" +
+		"510cb66bed899c67a802a7881313e4bca87055cde3cf615efdbadbb64bc32462"
+	type mseCommand struct {
+		name  string // as logged and reported in StatusError.Command
+		cApdu string
+		send  func(*NfcSession) error
 	}
-	if statusErr.Command != "MSE:Set AT" || statusErr.Status != 0x6A88 {
-		t.Errorf("unexpected StatusError: %+v", statusErr)
+	setAT := mseCommand{CmdMseSetAT, "002241a40c" + setATData, func(nfc *NfcSession) error {
+		return nfc.MseSetAT(0x41, 0xa4, utils.HexToBytes(setATData))
+	}}
+	setKAT := mseCommand{CmdMseSetKAT, "002241a643" + setKATData, func(nfc *NfcSession) error {
+		return nfc.MseSetKAT(utils.HexToBytes(setKATData))
+	}}
+
+	testCases := []struct {
+		name          string
+		cmd           mseCommand
+		rApdu         string
+		wantErr       string       // contained in the error; empty for success
+		wantStatusErr *StatusError // set only when the chip refused the command
+	}{
+		{name: "MSE:Set AT accepted", cmd: setAT, rApdu: "9000"},
+		{
+			name: "MSE:Set AT refused", cmd: setAT, rApdu: "6A88",
+			wantErr:       "MSE:Set AT failed (Status:6a88)",
+			wantStatusErr: &StatusError{Command: CmdMseSetAT, Status: 0x6A88},
+		},
+		{name: "MSE:Set AT exchange broken", cmd: setAT, wantErr: "[MseSetAT] DoAPDU error"},
+		{name: "MSE:Set KAT accepted", cmd: setKAT, rApdu: "9000"},
+		{
+			name: "MSE:Set KAT refused", cmd: setKAT, rApdu: "6A80",
+			wantErr:       "MSE:Set KAT failed (Status:6a80)",
+			wantStatusErr: &StatusError{Command: CmdMseSetKAT, Status: 0x6A80},
+		},
+		{name: "MSE:Set KAT exchange broken", cmd: setKAT, wantErr: "[MseSetKAT] DoAPDU error"},
 	}
-	if got, want := err.Error(), "MSE:Set AT failed (Status:6a88)"; got != want {
-		t.Errorf("error text changed: got %q, want %q", got, want)
-	}
-}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var transceiver MockTransceiver
+			transceiver.AddReqRsp(tc.cmd.cApdu, tc.rApdu)
+			nfc := NewNfcSession(&transceiver)
 
-func TestMseSetATTransportErrorIsNotStatusError(t *testing.T) {
-	nfcSession := NewNfcSession(&StaticTransceiver{nil})
+			err := tc.cmd.send(nfc)
 
-	err := nfcSession.MseSetAT(0x41, 0xa4, utils.HexToBytes("800a04007f00070202030201"))
-
-	var statusErr *StatusError
-	if err == nil || errors.As(err, &statusErr) {
-		t.Fatalf("expected a non-status error, got %v", err)
-	}
-}
-
-func TestMseSetKATHappy(t *testing.T) {
-	var transceiver MockTransceiver
-	transceiver.AddReqRsp("002241a603840102", "9000")
-
-	nfcSession := NewNfcSession(&transceiver)
-
-	if err := nfcSession.MseSetKAT(utils.HexToBytes("840102")); err != nil {
-		t.Errorf("Unexpected error: %s", err)
-	}
-	entries := nfcSession.ApduLog().Entries
-	if len(entries) != 1 || !strings.HasPrefix(entries[0].Desc, "MSE:Set KAT") {
-		t.Errorf("expected one APDU logged as MSE:Set KAT, got %+v", entries)
-	}
-}
-
-func TestMseSetKATRefusedReturnsStatusError(t *testing.T) {
-	nfcSession := NewNfcSession(&StaticTransceiver{utils.HexToBytes("6A80")})
-
-	err := nfcSession.MseSetKAT(utils.HexToBytes("840102"))
-
-	var statusErr *StatusError
-	if !errors.As(err, &statusErr) || statusErr.Command != "MSE:Set KAT" || statusErr.Status != 0x6A80 {
-		t.Fatalf("expected a MSE:Set KAT StatusError with status 6A80, got %v", err)
-	}
-	if got, want := err.Error(), "MSE:Set KAT failed (Status:6a80)"; got != want {
-		t.Errorf("got %q, want %q", got, want)
+			gotErr := ""
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if (gotErr == "") != (tc.wantErr == "") || !strings.Contains(gotErr, tc.wantErr) {
+				t.Fatalf("got error %q, want one containing %q", gotErr, tc.wantErr)
+			}
+			var statusErr *StatusError
+			errors.As(err, &statusErr)
+			if !reflect.DeepEqual(statusErr, tc.wantStatusErr) {
+				t.Errorf("errors.As found %v, want %v", statusErr, tc.wantStatusErr)
+			}
+			if entries := nfc.ApduLog().Entries; len(entries) != 1 || !strings.HasPrefix(entries[0].Desc, tc.cmd.name) {
+				t.Errorf("expected one APDU logged as %s, got %+v", tc.cmd.name, entries)
+			}
+		})
 	}
 }
 
