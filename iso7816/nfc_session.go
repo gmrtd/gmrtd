@@ -250,9 +250,10 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s failed (Status:%x)", e.Command, e.Status)
 }
 
-// MseSetAT sends MANAGE SECURITY ENVIRONMENT with the given P1, P2 and data, e.g. MSE:Set AT
-// to select the PACE or Chip Authentication protocol. It returns a *StatusError if the chip
-// answers with a status other than 9000.
+// MseSetAT sends MSE:Set AT (MANAGE SECURITY ENVIRONMENT with P2 A4) with the given P1 and
+// data, e.g. P1 C1 to select PACE or 41 to select Chip Authentication. It returns a
+// *StatusError if the chip answers with a status other than 9000. Send only P2 A4: the error
+// names MSE:Set AT (CmdMseSetAT) whatever P2 was sent.
 func (nfc *NfcSession) MseSetAT(p1 uint8, p2 uint8, data []byte) error {
 	return nfc.mseSet(CmdMseSetAT, "MseSetAT", p1, p2, data)
 }
@@ -585,20 +586,20 @@ func (nfc *NfcSession) DoAPDU(cApdu *CApdu, desc string) (rApdu *RApdu, err erro
 
 		var encCApdu *CApdu
 		if encCApdu, err = nfc.sm.Encode(cApdu); err != nil {
-			return nil, fmt.Errorf("DoAPDU] SM.Encode error: %w", err)
+			return nil, fmt.Errorf("[DoAPDU] SM.Encode error: %w", err)
 		}
 
 		var encRApdu *RApdu
 		var apduLogEntryChild *ApduLogEntry
 		encRApdu, apduLogEntryChild, err = nfc.doTransceive(encCApdu, desc)
 		if err != nil {
-			return nil, fmt.Errorf("DoAPDU] doTransceive error: %w", err)
+			return nil, fmt.Errorf("[DoAPDU] doTransceive error: %w", err)
 		}
 		apduLogEntry.SetChild(apduLogEntryChild)
 
 		rApdu, err = nfc.sm.Decode(encRApdu.Encode())
 		if err != nil {
-			return nil, fmt.Errorf("DoAPDU] SM.Decode error: %w", err)
+			return nil, fmt.Errorf("[DoAPDU] SM.Decode error: %w", err)
 		}
 
 		apduLogEntry.Finalise(rApdu.Encode())
