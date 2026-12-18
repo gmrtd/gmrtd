@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.9](https://github.com/gmrtd/gmrtd/compare/v1.11.8...v1.11.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* **chipauth:** send key ID 0 as 00 and refuse negative key IDs ([#658](https://github.com/gmrtd/gmrtd/issues/658)) ([c2f297e](https://github.com/gmrtd/gmrtd/commit/c2f297edb258b1be5f7c2612f467b4d1f9809afe))
+
 ## [1.11.8](https://github.com/gmrtd/gmrtd/compare/v1.11.7...v1.11.8) (2026-12-16)
 
 
