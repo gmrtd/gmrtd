@@ -102,6 +102,7 @@ jobs:
       - name: Generate checksums
         run: cd dist && sha256sum ios/Gmrtd.xcframework.zip android/gmrtd.aar android/gmrtd-android-16kb.aar > checksums.txt
       - name: Upload release assets
+        id: upload
         run: |
           gh release upload ${{ needs.release.outputs.tag_name }} \
             dist/ios/Gmrtd.xcframework.zip \
@@ -117,5 +118,15 @@ jobs:
           TAG: ${{ needs.release.outputs.tag_name }}
         run: |
           gh api repos/gmrtd/gmrtd-ios/dispatches \
+            -f event_type=gmrtd-release \
+            -f "client_payload[version]=${TAG#v}"
+      - name: Notify gmrtd-android
+        # Runs even if notifying gmrtd-ios failed, since the two use separate tokens.
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' && github.repository == 'gmrtd/gmrtd' }}
+        env:
+          GH_TOKEN: ${{ secrets.GMRTD_ANDROID_DISPATCH_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag_name }}
+        run: |
+          gh api repos/gmrtd/gmrtd-android/dispatches \
             -f event_type=gmrtd-release \
             -f "client_payload[version]=${TAG#v}"
