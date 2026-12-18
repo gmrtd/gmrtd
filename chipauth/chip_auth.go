@@ -331,6 +331,21 @@ func algInfo(oid asn1.ObjectIdentifier) (*CaAlgorithmInfo, error) {
 	return &out, nil
 }
 
+// keyReference encodes a Chip Authentication key ID as the value of the key reference (0x84):
+// an unsigned big-endian integer of at least one byte, so a negative key ID is an error.
+// big.Int.Bytes alone would send key ID 0 as an empty reference, and a negative key ID as its
+// absolute value, which names a different key.
+func keyReference(keyId *big.Int) ([]byte, error) {
+	switch keyId.Sign() {
+	case -1:
+		return nil, fmt.Errorf("[keyReference] negative key ID (%s)", keyId)
+	case 0:
+		return []byte{0x00}, nil
+	default:
+		return keyId.Bytes(), nil
+	}
+}
+
 func (chipAuth *ChipAuth) doMseSetKAT(curve *elliptic.Curve, termKeypair cryptoutils.EcKeypair, caInfo *document.ChipAuthenticationInfo) error {
 	// MSE:Set KAT
 	//
@@ -348,7 +363,11 @@ func (chipAuth *ChipAuth) doMseSetKAT(curve *elliptic.Curve, termKeypair cryptou
 
 	// specify key-id (if required)
 	if caInfo.KeyId != nil {
-		nodes.AddNode(tlv.NewTlvSimpleNode(0x84, caInfo.KeyId.Bytes()))
+		keyRef, err := keyReference(caInfo.KeyId)
+		if err != nil {
+			return fmt.Errorf("[doMseSetKAT] keyReference error: %w", err)
+		}
+		nodes.AddNode(tlv.NewTlvSimpleNode(0x84, keyRef))
 	}
 
 	// MSE:Set KAT (0x41A6: Set Key Agreement Template for computation)
@@ -378,7 +397,11 @@ func (chipAuth *ChipAuth) doMseSetAT(caInfo *document.ChipAuthenticationInfo) er
 	nodes.AddNode(tlv.NewTlvSimpleNode(0x80, oid.OidBytes(caInfo.Protocol)))
 	// specify key-id (if required)
 	if caInfo.KeyId != nil {
-		nodes.AddNode(tlv.NewTlvSimpleNode(0x84, caInfo.KeyId.Bytes()))
+		keyRef, err := keyReference(caInfo.KeyId)
+		if err != nil {
+			return fmt.Errorf("[doMseSetAT] keyReference error: %w", err)
+		}
+		nodes.AddNode(tlv.NewTlvSimpleNode(0x84, keyRef))
 	}
 
 	// MSE:Set AT (0x41A4: Chip Authentication)
