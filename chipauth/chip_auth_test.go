@@ -1310,6 +1310,94 @@ func TestChipAuthMseSetATRejected(t *testing.T) {
 	}
 }
 
+func TestKeyReference(t *testing.T) {
+	testCases := []struct {
+		name   string
+		keyId  *big.Int
+		expRef []byte
+		expErr bool
+	}{
+		{name: "zero", keyId: big.NewInt(0), expRef: utils.HexToBytes("00")},
+		{name: "one byte", keyId: big.NewInt(1), expRef: utils.HexToBytes("01")},
+		// the key ID of the CAInfo sample in TestResolveCAInfo, whose DER encoding (0200C3)
+		// has a sign byte that the reference must not carry
+		{name: "high bit set", keyId: big.NewInt(195), expRef: utils.HexToBytes("C3")},
+		{name: "two bytes", keyId: big.NewInt(256), expRef: utils.HexToBytes("0100")},
+		{name: "negative", keyId: big.NewInt(-1), expErr: true},
+		{name: "negative, two bytes", keyId: big.NewInt(-256), expErr: true},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ref, err := keyReference(tc.keyId)
+			if (err != nil) != tc.expErr {
+				t.Fatalf("keyReference(%s) error: %v, want error: %t", tc.keyId, err, tc.expErr)
+			}
+			if !bytes.Equal(ref, tc.expRef) {
+				t.Errorf("keyReference(%s) = %X, want %X", tc.keyId, ref, tc.expRef)
+			}
+		})
+	}
+}
+
+// The AT chip refuses MSE:Set AT, so that is the only command sent, and it must carry the
+// key ID of the selected key as its key reference.
+func TestChipAuthMseSetATKeyReference(t *testing.T) {
+	testCases := []struct {
+		name    string
+		keyId   *big.Int
+		expData string // MSE:Set AT data; empty if no command may be sent
+	}{
+		{name: "no key ID", expData: "800A04007F00070202030202"},
+		{name: "key ID 0", keyId: big.NewInt(0), expData: "800A04007F00070202030202840100"},
+		{name: "key ID 195", keyId: big.NewInt(195), expData: "800A04007F000702020302028401C3"},
+		{name: "key ID 256", keyId: big.NewInt(256), expData: "800A04007F0007020203020284020100"},
+		{name: "negative key ID", keyId: big.NewInt(-1)},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := chipAuthATDG14(t)
+			secInfos := doc.Mf.Lds1.Dg14.SecInfos
+			secInfos.ChipAuthInfos[0].KeyId = tc.keyId
+			secInfos.ChipAuthPubKeyInfos[0].KeyId = tc.keyId
+			nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A80")})
+			ca := NewChipAuth(nfc, doc)
+			ca.keyGeneratorEc = recordedATKeypair
+
+			result, err := ca.DoChipAuth()
+			if err == nil || result == nil || result.Success {
+				t.Fatalf("expected Chip Authentication to fail, got %+v, %v", result, err)
+			}
+			entries := nfc.ApduLog().Entries
+			if tc.expData == "" {
+				if !strings.Contains(err.Error(), "negative key ID") || len(entries) != 0 {
+					t.Fatalf("expected a key ID error before any command, got %v after %d APDUs", err, len(entries))
+				}
+				return
+			}
+			want := iso7816.NewCApdu(0x00, iso7816.INS_MANAGE_SE, 0x41, 0xA4, utils.HexToBytes(tc.expData), 0).Encode()
+			if len(entries) != 1 || !bytes.Equal(entries[0].Tx, want) {
+				t.Fatalf("expected only MSE:Set AT %X, got %d APDUs: %v", want, len(entries), entries)
+			}
+		})
+	}
+}
+
+// A negative key ID fails MSE:Set AT before MSE:Set KAT can be reached, but MSE:Set KAT
+// must not send one either.
+func TestMseSetKATRejectsNegativeKeyId(t *testing.T) {
+	doc := chipAuthATDG14(t)
+	curve, _, err := doc.Mf.Lds1.Dg14.SecInfos.ChipAuthPubKeyInfos[0].ChipAuthenticationPublicKey.EcCurveAndPubKey(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nfc := iso7816.NewNfcSession(&iso7816.MockTransceiver{})
+	ca := NewChipAuth(nfc, doc)
+	err = ca.doMseSetKAT(curve, recordedATKeypair(*curve), &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdh3DesCbcCbc, Version: 1, KeyId: big.NewInt(-1)})
+	if err == nil || !strings.Contains(err.Error(), "negative key ID") || len(nfc.ApduLog().Entries) != 0 {
+		t.Fatalf("expected a key ID error before any command, got %v", err)
+	}
+}
+
 // chipAuthATDG14 returns a document holding the AT passport's DG14 (see TestChipAuthAT).
 func chipAuthATDG14(t *testing.T) *document.Document {
 	t.Helper()
@@ -1417,6 +1505,7 @@ type mySetKATChip struct {
 	setATStatus  string // otherwise, the protected status for MSE:Set AT
 	setKATRaw    []byte // when set, sent verbatim in reply to MSE:Set KAT
 	setKATStatus string // otherwise, the protected status for MSE:Set KAT
+	keyRef       string // key reference (0x84) that MSE:Set KAT must carry, if any
 	sent         []string
 }
 
@@ -1465,7 +1554,7 @@ func (chip *mySetKATChip) checkSetKAT(encoded []byte) {
 	if err := sm.SetSSC(binary.BigEndian.AppendUint64(nil, chip.ssc)); err != nil {
 		chip.t.Fatal(err)
 	}
-	want, err := sm.Encode(iso7816.NewCApdu(0x00, iso7816.INS_MANAGE_SE, 0x41, 0xA6, utils.HexToBytes("914104"+myTermPubX+myTermPubY), 0))
+	want, err := sm.Encode(iso7816.NewCApdu(0x00, iso7816.INS_MANAGE_SE, 0x41, 0xA6, utils.HexToBytes("914104"+myTermPubX+myTermPubY+chip.keyRef), 0))
 	if err != nil {
 		chip.t.Fatal(err)
 	}
@@ -1546,6 +1635,22 @@ func TestChipAuth3DESFallsBackToSetKATWhenSetATRefused(t *testing.T) {
 	if smAct, ok := nfc.SM().(*iso7816.SecureMessaging); !ok || !smExp.Equal(*smAct) {
 		t.Error("SM (Post) state differs to expected")
 	}
+}
+
+// Key ID 0 reaches the chip as a one-byte key reference in the MSE:Set KAT fallback too.
+func TestChipAuth3DESFallbackSendsKeyReference(t *testing.T) {
+	chip := newMySetKATChip(t)
+	chip.setATStatus, chip.setKATStatus, chip.keyRef = "6A88", "9000", "840100"
+	ca, _, _, doc := newMyChipAuth(t, chip)
+	secInfos := doc.Mf.Lds1.Dg14.SecInfos
+	secInfos.ChipAuthInfos[0].KeyId = big.NewInt(0)
+	secInfos.ChipAuthPubKeyInfos[0].KeyId = big.NewInt(0)
+
+	result, err := ca.DoChipAuth()
+	if err != nil || result == nil || !result.Success {
+		t.Fatalf("expected Chip Authentication to succeed through MSE:Set KAT, got %+v, %v", result, err)
+	}
+	assertCommandOrder(t, chip, "2241A4", "2241A6", "A4020C")
 }
 
 func TestChipAuth3DESFallbackFailure(t *testing.T) {
