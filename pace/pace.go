@@ -274,16 +274,12 @@ func checkNonceLen(nonce []byte, blockSize int) error {
 	return nil
 }
 
-// cipherBlockSize returns the block size of a PACE cipher.
-func cipherBlockSize(alg cryptoutils.BlockCipherAlg) (int, error) {
-	switch alg {
-	case cryptoutils.TDES:
-		return des.BlockSize, nil
-	case cryptoutils.AES:
-		return aes.BlockSize, nil
-	default:
-		return 0, fmt.Errorf("unsupported cipher (%d)", alg)
+// blockSize returns the block size of the PACE cipher, which is 3DES or AES.
+func (paceConfig *PaceConfig) blockSize() int {
+	if paceConfig.cipher == cryptoutils.TDES {
+		return des.BlockSize
 	}
+	return aes.BlockSize
 }
 
 func (paceConfig *PaceConfig) decryptNonce(key, encryptedNonce []byte) ([]byte, error) {
@@ -1033,11 +1029,7 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 		return nil, fmt.Errorf("[VerifyEvidence] domain params are not ECDH")
 	}
 
-	blockSize, err := cipherBlockSize(paceConfig.cipher)
-	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] %w", err)
-	}
-	if err = checkNonceLen(evidence.Nonce, blockSize); err != nil {
+	if err = checkNonceLen(evidence.Nonce, paceConfig.blockSize()); err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] Nonce: %w", err)
 	}
 	if err = cryptoutils.CheckScalarLen(domainParams.ec, evidence.TermMapPri); err != nil {

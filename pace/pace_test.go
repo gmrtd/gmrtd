@@ -109,21 +109,23 @@ func TestDecryptNonceLength(t *testing.T) {
 	}
 }
 
-func TestCipherBlockSize(t *testing.T) {
+func TestPaceConfigBlockSize(t *testing.T) {
 	testCases := []struct {
-		alg    cryptoutils.BlockCipherAlg
-		exp    int
-		expErr bool
+		oid asn1.ObjectIdentifier
+		exp int
 	}{
-		{alg: cryptoutils.TDES, exp: 8},
-		{alg: cryptoutils.AES, exp: 16},
-		{alg: cryptoutils.BlockCipherAlg(99), expErr: true},
+		{oid: oid.OidPaceEcdhGm3DesCbcCbc, exp: 8},
+		{oid: oid.OidPaceEcdhGmAesCbcCmac128, exp: 16},
+		{oid: oid.OidPaceEcdhCamAesCbcCmac256, exp: 16},
 	}
 
 	for _, tc := range testCases {
-		got, err := cipherBlockSize(tc.alg)
-		if tc.expErr != (err != nil) || got != tc.exp {
-			t.Errorf("cipherBlockSize(%d) = %d, %v; expected %d, error: %v", tc.alg, got, err, tc.exp, tc.expErr)
+		paceConfig, err := paceConfigGetByOID(tc.oid)
+		if err != nil {
+			t.Fatalf("paceConfigGetByOID error: %s", err)
+		}
+		if got := paceConfig.blockSize(); got != tc.exp {
+			t.Errorf("blockSize for %s = %d, expected %d", tc.oid, got, tc.exp)
 		}
 	}
 }
@@ -899,6 +901,23 @@ func TestMapNonceGmEcDhApduErr(t *testing.T) {
 	}
 }
 
+// A nonce of zero fails the mapping after the chip's mapping key is received, rather than giving
+// a generator that doesn't depend on the password.
+func TestMapNonceGmEcDhZeroNonce(t *testing.T) {
+	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
+	chipMapPub := cryptoutils.EncodeX962EcPoint(domainParams.ec, cryptoutils.NewEcPoint(domainParams.ec.Params().Gx.Bytes(), domainParams.ec.Params().Gy.Bytes()))
+	rApdu := append(encodeDynAuthData(0x82, chipMapPub), 0x90, 0x00)
+
+	var doc document.Document
+	pass := password.NewPasswordCan("123456")
+	pace := NewPace(iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: rApdu}), &doc, pass)
+
+	_, _, _, _, err := pace.mapNonceGmEcDh(domainParams, make([]byte, 16))
+	if err == nil || !strings.Contains(err.Error(), "nonce is zero") {
+		t.Fatalf("expected a zero nonce error, got %v", err)
+	}
+}
+
 func TestKeyAgreementGmEcDhApduErr(t *testing.T) {
 	// NB we expect an error when an APDU error occurs
 
@@ -1424,6 +1443,17 @@ func TestVerifyEvidenceRejectsLongScalars(t *testing.T) {
 				t.Fatalf("expected a %s length error and nil result, got result %v, err %v", tc.name, result, err)
 			}
 		})
+	}
+}
+
+func TestVerifyEvidenceRejectsZeroNonce(t *testing.T) {
+	doc, evidence := setupDeCamEvidence(t)
+
+	input := *evidence
+	input.Nonce = make([]byte, len(evidence.Nonce))
+	result, err := VerifyEvidence(doc, &input)
+	if result != nil || err == nil || !strings.Contains(err.Error(), "nonce is zero") {
+		t.Fatalf("expected a zero nonce error and nil result, got result %v, err %v", result, err)
 	}
 }
 
