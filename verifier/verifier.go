@@ -6,8 +6,8 @@
 // trusted: CA and PACE-CAM evidence can be produced by anyone holding the terminal's ephemeral
 // private key, and AA evidence can be replayed from an earlier read. By default the verifier
 // treats the source as untrusted, so DocumentEx.Summary().ChipAuthenticity only reports AA bound
-// to a challenge supplied via Verifier.WithAAChallenge. Callers whose evidence comes from a
-// reader they control can opt in with Verifier.WithTrustedSource.
+// to a challenge supplied via Verifier.WithAAChallenge. Callers can opt in with
+// Verifier.WithTrustedSource when the file comes, unaltered, from a reader they control.
 package verifier
 
 import (
@@ -41,12 +41,12 @@ func NewVerifier(cscaCertPool cms.CertPool) *Verifier {
 	return &Verifier{cscaCertPool: cscaCertPool}
 }
 
-// WithAAChallenge sets a caller-supplied 8-byte challenge to bind against the
-// AA evidence nonce. Security-conscious callers should always supply their own
-// challenge rather than relying on the internally generated random value — this
-// is what closes the relay-attack window. When set and AA evidence is present,
-// Verify returns a hard error if the evidence nonce does not match the supplied
-// challenge, or if the AA signature itself fails to verify.
+// WithAAChallenge sets the 8-byte challenge the caller issued for the read, to bind
+// against the AA evidence nonce. Issue a random challenge for each read and accept it
+// only once: AA evidence for a known or reused challenge can be replayed from an
+// earlier read. When set and AA evidence is present, Verify returns a hard error if the
+// evidence nonce does not match the supplied challenge, or if the AA signature itself
+// fails to verify.
 func (v *Verifier) WithAAChallenge(challenge []byte) (*Verifier, error) {
 	if len(challenge) != 8 {
 		return nil, fmt.Errorf("[WithAAChallenge] challenge must be exactly 8 bytes, got %d", len(challenge))
@@ -62,6 +62,9 @@ func (v *Verifier) WithAAChallenge(challenge []byte) (*Verifier, error) {
 // AA evidence counts towards chip authenticity even without an AA challenge. Do not use it for
 // evidence from readers outside the caller's control, such as a public mobile app: a modified
 // client can produce CA/PACE-CAM evidence without the chip, or replay earlier AA evidence.
+// The evidence can't show where it came from or that it wasn't changed on the way, so the
+// file itself must be authenticated, for example signed by the reader or bound to the app's
+// attestation.
 func (v *Verifier) WithTrustedSource() *Verifier {
 	v.mu.Lock()
 	defer v.mu.Unlock()
