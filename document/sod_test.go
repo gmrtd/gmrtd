@@ -8,6 +8,7 @@ import (
 
 	cms "github.com/gmrtd/gmrtd/cms"
 	"github.com/gmrtd/gmrtd/oid"
+	"github.com/gmrtd/gmrtd/tlv"
 	"github.com/gmrtd/gmrtd/utils"
 )
 
@@ -400,5 +401,83 @@ func TestNewSod(t *testing.T) {
 				t.Errorf("Country differs to expected (exp:%s, act:%s)", tc.expCountryAlpha2, sodCountryAlpha2)
 			}
 		}
+	}
+}
+
+// withRepeatedSignerInfos returns contentInfo, a CMS ContentInfo holding a SignedData with a
+// single SignerInfo, with that SignerInfo repeated n times.
+func withRepeatedSignerInfos(t *testing.T, contentInfo []byte, n int) []byte {
+	t.Helper()
+
+	type rawContentInfo struct {
+		ContentType asn1.ObjectIdentifier
+		Content     asn1.RawValue
+	}
+
+	var ci rawContentInfo
+	if rest, err := asn1.Unmarshal(contentInfo, &ci); err != nil || len(rest) != 0 {
+		t.Fatalf("ContentInfo: err=%v rest=%d", err, len(rest))
+	}
+
+	var sdFields []asn1.RawValue
+	if rest, err := asn1.Unmarshal(ci.Content.Bytes, &sdFields); err != nil || len(rest) != 0 {
+		t.Fatalf("SignedData: err=%v rest=%d", err, len(rest))
+	}
+
+	signerInfos := &sdFields[len(sdFields)-1]
+	signerInfos.Bytes = bytes.Repeat(signerInfos.Bytes, n)
+	signerInfos.FullBytes = nil
+
+	sdBytes, err := asn1.Marshal(sdFields)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ci.Content = asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sdBytes}
+	out, err := asn1.Marshal(ci)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestNewSODLimitsSignerInfos(t *testing.T) {
+	contentInfo, err := tlv.UnwrapTag(SODTag, sampleSodBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testCases := []struct {
+		name        string
+		signerInfos int
+		expErr      bool
+	}{
+		{name: "as issued", signerInfos: 1},
+		{name: "at the limit", signerInfos: maxSignerInfos},
+		{name: "over the limit", signerInfos: maxSignerInfos + 1, expErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			sodBytes, err := asn1.Marshal(asn1.RawValue{Class: asn1.ClassApplication, Tag: SODTag & 0x1f, IsCompound: true,
+				Bytes: withRepeatedSignerInfos(t, contentInfo, tc.signerInfos)})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			sod, err := NewSOD(sodBytes)
+			if tc.expErr {
+				if err == nil || !strings.Contains(err.Error(), "too many SignerInfos") {
+					t.Fatalf("expected a too many SignerInfos error, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got := len(sod.SD.SignerInfos); got != tc.signerInfos {
+				t.Errorf("expected %d SignerInfos, got %d", tc.signerInfos, got)
+			}
+		})
 	}
 }

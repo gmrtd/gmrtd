@@ -20,6 +20,7 @@ package cms
 
 import (
 	"bytes"
+	"context"
 	"crypto/elliptic"
 	"encoding/asn1"
 	"encoding/json"
@@ -975,6 +976,15 @@ RFC 5280            PKIX Certificate and CRL Profile            May 2008
 // signer's signing-time attribute supplies the reference time for this call. Validity
 // checks are skipped if neither supplies a time.
 func (si *SignerInfo) VerifyWithConfig(config *CMSConfig, sd *SignedData, trustedCerts CertPool) (certChain [][]byte, err error) {
+	sdCerts, err := sd.embeddedCertificates()
+	if err != nil {
+		return nil, fmt.Errorf("[Verify] %w", err)
+	}
+	return si.verifyWithCertificates(config, sd, sdCerts, trustedCerts)
+}
+
+// verifyWithCertificates is VerifyWithConfig with sd's embedded certificates already parsed.
+func (si *SignerInfo) verifyWithCertificates(config *CMSConfig, sd *SignedData, sdCerts *GenericCertPool, trustedCerts CertPool) (certChain [][]byte, err error) {
 	var dataToHash []byte
 	var digestAlg *AlgorithmIdentifier
 	var signatureAlg *AlgorithmIdentifier
@@ -1009,7 +1019,7 @@ func (si *SignerInfo) VerifyWithConfig(config *CMSConfig, sd *SignedData, truste
 
 	slog.Debug("Verify", "digestAlg", digestAlg.Algorithm.String(), "digest", utils.BytesToHex(digest))
 
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(sdCerts)
 	if err != nil {
 		return nil, fmt.Errorf("[Verify] selectCertificate error: %w", err)
 	}
@@ -1179,14 +1189,18 @@ func (si *SignerInfo) prepareVerificationData(config *CMSConfig, sd *SignedData)
 	return dataToHash, digestAlg, signatureAlg, signature, nil
 }
 
-// selectCertificate finds the appropriate certificate from the signed data by matching the SignerIdentifier (SID).
 // SignerCertificates returns the embedded certificate selected by each SignerInfo, in
 // SignerInfo order, without verifying it. It lets callers show who claims to have signed the
 // data even when verification fails, so the result must be treated as unverified.
 func (sd *SignedData) SignerCertificates() ([]Certificate, error) {
+	sdCerts, err := sd.embeddedCertificates()
+	if err != nil {
+		return nil, fmt.Errorf("[SignerCertificates] %w", err)
+	}
+
 	certs := make([]Certificate, 0, len(sd.SignerInfos))
 	for i := range sd.SignerInfos {
-		cert, err := sd.SignerInfos[i].selectCertificate(sd)
+		cert, err := sd.SignerInfos[i].selectCertificate(sdCerts)
 		if err != nil {
 			return nil, fmt.Errorf("[SignerCertificates] SignerInfo(idx:%d): %w", i, err)
 		}
@@ -1195,17 +1209,26 @@ func (sd *SignedData) SignerCertificates() ([]Certificate, error) {
 	return certs, nil
 }
 
-func (si *SignerInfo) selectCertificate(sd *SignedData) (*Certificate, error) {
-	var sdCerts *GenericCertPool = &GenericCertPool{}
-
-	err := sdCerts.Add(sd.Certificates.Bytes)
-	if err != nil {
-		return nil, fmt.Errorf("[selectCertificate] CertPool.Add error: %w", err)
+// embeddedCertificates parses the certificates embedded in sd. Callers that go through
+// several SignerInfos parse them once and share the pool, since parsing them for each
+// SignerInfo makes a file with many SignerInfos and certificates cost time quadratic in
+// its size.
+func (sd *SignedData) embeddedCertificates() (*GenericCertPool, error) {
+	sdCerts := &GenericCertPool{}
+	if err := sdCerts.Add(sd.Certificates.Bytes); err != nil {
+		return nil, fmt.Errorf("[embeddedCertificates] CertPool.Add error: %w", err)
 	}
+	return sdCerts, nil
+}
 
-	// Diagnostics: surface exactly which certificates are embedded in the SOD.
-	// When selection fails (got:0) this is the only way to distinguish "DS cert
-	// absent" from "DS cert present but issuer/serial mismatch" from logs alone.
+// logEmbeddedCertificates lists the embedded certificates when no certificate matches a
+// SignerIdentifier: it is the only way to tell from logs alone whether the signer's
+// certificate is absent or present with a different issuer or serial number. Building each
+// issuer name is costly, so it does nothing unless debug logging is enabled.
+func logEmbeddedCertificates(sdCerts *GenericCertPool) {
+	if !slog.Default().Enabled(context.Background(), slog.LevelDebug) {
+		return
+	}
 	slog.Debug("selectCertificate - embedded certificates in SignedData", "cnt", sdCerts.Count())
 	for i := range sdCerts.certificates {
 		c := &sdCerts.certificates[i]
@@ -1215,8 +1238,13 @@ func (si *SignerInfo) selectCertificate(sd *SignedData) (*Certificate, error) {
 		}
 		slog.Debug("selectCertificate - embedded cert", "idx", i, "serial", c.TbsCertificate.SerialNumber, "issuer", issuer)
 	}
+}
 
+// selectCertificate finds the signer's certificate among those embedded in the signed data
+// by matching the SignerIdentifier (SID).
+func (si *SignerInfo) selectCertificate(sdCerts *GenericCertPool) (*Certificate, error) {
 	var tmpCerts []Certificate
+	var err error
 
 	switch {
 	case si.Sid.Tag == 0 && si.Sid.Class == asn1.ClassContextSpecific:
@@ -1247,6 +1275,7 @@ func (si *SignerInfo) selectCertificate(sd *SignedData) (*Certificate, error) {
 				"sid", utils.BytesToHex(si.Sid.FullBytes))
 			return &sdCerts.certificates[0], nil
 		}
+		logEmbeddedCertificates(sdCerts)
 		return nil, fmt.Errorf("[selectCertificate] Expected a single matching Cert from within the SignedData (got:%d) (sid:%x)", len(tmpCerts), si.Sid.FullBytes)
 	}
 
@@ -1267,11 +1296,16 @@ func (sd *SignedData) VerifyWithConfig(config *CMSConfig, trustedCerts CertPool)
 		return nil, fmt.Errorf("[Verify] NO SignerInfos present")
 	}
 
+	sdCerts, err := sd.embeddedCertificates()
+	if err != nil {
+		return nil, fmt.Errorf("[Verify] %w", err)
+	}
+
 	// for-each signer-info
 	for siIdx := range sd.SignerInfos {
 		var tmpCertChain [][]byte
 
-		tmpCertChain, err = sd.SignerInfos[siIdx].VerifyWithConfig(config, sd, trustedCerts)
+		tmpCertChain, err = sd.SignerInfos[siIdx].verifyWithCertificates(config, sd, sdCerts, trustedCerts)
 		if err != nil {
 			return nil, fmt.Errorf("[Verify] si.Verify(idx:%d) error: %w", siIdx, err)
 		}

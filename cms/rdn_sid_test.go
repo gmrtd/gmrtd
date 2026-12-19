@@ -421,7 +421,7 @@ func TestSelectCertificateUnsupportedSIDTag(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error for unsupported SID tag")
 	}
@@ -465,7 +465,7 @@ func TestSelectCertificateIssuerSerialNoMatchFallsBackToSoleCert(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err != nil {
 		t.Fatalf("expected fallback to the sole embedded cert, got error: %v", err)
 	}
@@ -501,7 +501,7 @@ func TestSelectCertificateMalformedIssuerSerial(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error for malformed IssuerAndSerialNumber")
 	}

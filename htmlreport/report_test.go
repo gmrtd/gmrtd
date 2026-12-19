@@ -38,6 +38,24 @@ func TestGenerateNilError(t *testing.T) {
 	}
 }
 
+// templateData.Summary shadows DocumentEx.Summary, so every .Summary in the templates reads
+// the summary Generate built once instead of building it again.
+func TestTemplateDataSummaryShadowsDocumentExSummary(t *testing.T) {
+	tmpl := template.Must(template.New("t").Parse("{{.Summary.LdsVersion}}"))
+	data := &templateData{
+		DocumentEx: &document.DocumentEx{},
+		Summary:    &document.DocumentSummary{LdsVersion: "built once"},
+	}
+
+	var out strings.Builder
+	if err := tmpl.Execute(&out, data); err != nil {
+		t.Fatalf("Execute error: %v", err)
+	}
+	if out.String() != "built once" {
+		t.Errorf("expected the precomputed summary, got %q", out.String())
+	}
+}
+
 func TestGenerateEmptyDocumentEx(t *testing.T) {
 	buf, err := Generate(&document.DocumentEx{}, nil)
 	if err != nil {
