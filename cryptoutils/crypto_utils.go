@@ -349,6 +349,17 @@ func EcDhSharedSecret(localPrivate []byte, remotePublic *EcPoint, ec elliptic.Cu
 	return shared.X.FillBytes(make([]byte, (ec.Params().BitSize+7)/8))
 }
 
+// CheckScalarLen returns an error if k, a big-endian scalar for curve ec, is longer than the
+// curve's group order. Private keys and protocol scalars never are, and the generic curve
+// code takes time proportional to a scalar's length, so a long scalar from a chip or an
+// evidence file would only be a cheap way to stall the caller.
+func CheckScalarLen(ec elliptic.Curve, k []byte) error {
+	if maxLen := (ec.Params().N.BitLen() + 7) / 8; len(k) > maxLen {
+		return fmt.Errorf("[CheckScalarLen] scalar longer than the group order (len:%d, max:%d)", len(k), maxLen)
+	}
+	return nil
+}
+
 // DoEcDh returns the ECDH shared point: remotePublic multiplied by the big-endian scalar
 // localPrivate on curve ec. It does not validate remotePublic; see also EcDhSharedSecret.
 func DoEcDh(localPrivate []byte, remotePublic *EcPoint, ec elliptic.Curve) *EcPoint {

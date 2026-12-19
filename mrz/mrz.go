@@ -165,7 +165,7 @@ func verifyCheckdigit(field, data, checkDigit string) error {
 	}
 
 	if expCD != checkDigit {
-		return fmt.Errorf("[verifyCheckdigit] %s check digit mismatch (Exp:%s, Act:%s)", field, expCD, checkDigit)
+		return fmt.Errorf("[verifyCheckdigit] %s check digit mismatch (Exp:%q, Act:%q)", field, expCD, checkDigit)
 	}
 
 	return nil

@@ -519,8 +519,19 @@ func TestAlpha2CountryCodeMismatchError(t *testing.T) {
 	}
 
 	_, err = alpha2CountryCode(&doc)
-	if err == nil {
-		t.Fatalf("Error expected")
+	if err == nil || !strings.Contains(err.Error(), `(sod:"DE", dg1:"GB")`) {
+		t.Fatalf("expected a mismatch naming both countries, got %v", err)
+	}
+
+	// The SOD's country comes from its signer certificate, so the error quotes it rather than
+	// passing control characters on to whatever displays the error.
+	certs := &doc.Mf.Lds1.Sod.SD.Certificates
+	certs.Bytes = bytes.Clone(certs.Bytes)
+	issuerCountry := bytes.Index(certs.Bytes, utils.HexToBytes("060355040613024445"))
+	copy(certs.Bytes[issuerCountry+7:], "\x1b]")
+	_, err = alpha2CountryCode(&doc)
+	if err == nil || strings.ContainsRune(err.Error(), 0x1b) || !strings.Contains(err.Error(), `(sod:"\x1b]", dg1:"GB")`) {
+		t.Fatalf("expected the certificate's country quoted in the error, got %q", err)
 	}
 }
 

@@ -671,6 +671,8 @@ func (rdnSet RDNSequence) ByOID(oid asn1.ObjectIdentifier) []byte {
 
 // Equal compares two RDNSequences as unordered sets of (OID, Value) pairs,
 // handling the real-world case where issuers encode RDN attributes in different orderings.
+// Each attribute is normalised once and counted in a map, so names with many attributes
+// cost linear rather than quadratic time.
 func (rdnSeq RDNSequence) Equal(other RDNSequence) bool {
 	aAttrs := rdnSeq.Flatten()
 	bAttrs := other.Flatten()
@@ -679,39 +681,31 @@ func (rdnSeq RDNSequence) Equal(other RDNSequence) bool {
 		return false
 	}
 
-	matched := make([]bool, len(bAttrs))
+	unmatched := make(map[string]int, len(aAttrs))
 	for _, aa := range aAttrs {
-		found := false
-		for j, ba := range bAttrs {
-			if matched[j] {
-				continue
-			}
-			if aa.Type.Equal(ba.Type) && attributeValuesEqual(aa.Values, ba.Values) {
-				matched[j] = true
-				found = true
-				break
-			}
-		}
-		if !found {
+		unmatched[attributeMatchKey(aa)]++
+	}
+	for _, ba := range bAttrs {
+		key := attributeMatchKey(ba)
+		if unmatched[key] == 0 {
 			return false
 		}
+		unmatched[key]--
 	}
 	return true
 }
 
-// attributeValuesEqual compares two RDN AttributeValues. It first tries an exact
-// byte match (the common case), then falls back to a normalized string comparison
-// so that the same Distinguished Name still matches when the SignerInfo issuer and
-// the embedded certificate issuer encode a value with a different DER string type
-// (e.g. PrintableString vs UTF8String), letter case, or insignificant whitespace.
-func attributeValuesEqual(a, b asn1.RawValue) bool {
-	if bytes.Equal(a.FullBytes, b.FullBytes) {
-		return true
+// attributeMatchKey returns a key that two RDN attributes share when they have the same
+// type and the same value. String values are compared by their normalized text, so the
+// same Distinguished Name still matches when the SignerInfo issuer and the embedded
+// certificate issuer encode a value with a different DER string type (e.g.
+// PrintableString vs UTF8String), letter case, or insignificant whitespace. Other values
+// are compared by their encoding.
+func attributeMatchKey(attr Attribute) string {
+	if normalized, ok := normalizedDirectoryString(attr.Values); ok {
+		return attr.Type.String() + "\x00s" + normalized
 	}
-
-	na, okA := normalizedDirectoryString(a)
-	nb, okB := normalizedDirectoryString(b)
-	return okA && okB && na == nb
+	return attr.Type.String() + "\x00r" + string(attr.Values.FullBytes)
 }
 
 // normalizedDirectoryString decodes a DirectoryString-style AttributeValue and
