@@ -2,6 +2,7 @@ package document
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,15 @@ func TestResolveCountryGermanySpecialCase(t *testing.T) {
 func TestResolveCountryUnresolvable(t *testing.T) {
 	if _, err := ResolveCountry("UTO"); err == nil {
 		t.Error("expected error for unresolvable (fictitious) country code")
+	}
+}
+
+// The code comes from DG1, so the error quotes it rather than passing control characters on to
+// whatever displays the error.
+func TestResolveCountryQuotesCode(t *testing.T) {
+	_, err := ResolveCountry("\x1b[2J")
+	if err == nil || strings.ContainsRune(err.Error(), 0x1b) || !strings.Contains(err.Error(), `"\x1b[2J"`) {
+		t.Errorf("expected the code quoted in the error, got %q", err)
 	}
 }
 

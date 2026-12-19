@@ -117,7 +117,7 @@ func alpha2CountryCode(doc *document.Document) (alpha2 string, err error) {
 		}
 
 		if !strings.EqualFold(sodCountryAlpha2, dg1CountryAlpha2) {
-			return "", fmt.Errorf("[Alpha2CountryCode] country mismatch between SoD and DG1 (sod:%s, dg1:%s)", sodCountryAlpha2, dg1CountryAlpha2)
+			return "", fmt.Errorf("[Alpha2CountryCode] country mismatch between SoD and DG1 (sod:%q, dg1:%q)", sodCountryAlpha2, dg1CountryAlpha2)
 		}
 	}
 

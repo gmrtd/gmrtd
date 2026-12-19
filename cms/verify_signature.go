@@ -114,12 +114,6 @@ func verifyECDSASignature(pubKeyInfo, digest, sig []byte) error {
 
 	logBadECDSASignature(pub, digest, sig)
 
-	if check.rOutOfRange || check.sOutOfRange {
-		if tryAlternativeECDSACurves(pub, digest, sig, r, s, check.curveName) {
-			return nil
-		}
-	}
-
 	return fmt.Errorf("[verifyECDSASignature] Invalid ECDSA Signature")
 }
 
@@ -223,43 +217,6 @@ func evaluateECDSASignatureRange(curve elliptic.Curve, r, s *big.Int) ecdsaRange
 		rOutOfRange: r.Sign() <= 0 || r.Cmp(curveOrder) >= 0,
 		sOutOfRange: s.Sign() <= 0 || s.Cmp(curveOrder) >= 0,
 	}
-}
-
-func tryAlternativeECDSACurves(pub *ecdsa.PublicKey, digest, sig []byte, r, s *big.Int, specifiedCurveName string) bool {
-	slog.Warn("VerifySignature attempting curve fallback due to out-of-range signature values")
-
-	for _, altCurve := range getAlternativeCurvesFn(pub.Curve) {
-		altCurveName := GetCurveName(altCurve)
-		slog.Info("VerifySignature trying alternative curve", "curve", altCurveName)
-
-		altCheck := evaluateECDSASignatureRange(altCurve, r, s)
-		if altCheck.rOutOfRange || altCheck.sOutOfRange {
-			slog.Info(
-				"VerifySignature signature values still out of range for alternative curve",
-				"curve", altCurveName,
-				"rOutOfRange", altCheck.rOutOfRange,
-				"sOutOfRange", altCheck.sOutOfRange,
-			)
-			continue
-		}
-
-		altPub := &ecdsa.PublicKey{
-			Curve: altCurve,
-			X:     pub.X,
-			Y:     pub.Y,
-		}
-		if ecdsaVerifyASN1Fn(altPub, digest, sig) {
-			slog.Warn(
-				"VerifySignature signature verified with ALTERNATIVE curve (possible passport issuing bug)",
-				"specifiedCurve", specifiedCurveName,
-				"workingCurve", altCurveName,
-			)
-			return true
-		}
-	}
-
-	slog.Warn("VerifySignature curve fallback failed - no alternative curves worked")
-	return false
 }
 
 func logECDSARangeCheck(check ecdsaRangeCheck, r, s *big.Int) {

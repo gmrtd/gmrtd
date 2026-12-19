@@ -5,6 +5,7 @@ import (
 	"encoding/asn1"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 
 	cms "github.com/gmrtd/gmrtd/cms"
@@ -251,7 +252,7 @@ func (sod SOD) CertCountryAlpha2() (string, error) {
 	}
 
 	if len(countries) != 1 {
-		return "", fmt.Errorf("[CertCountryAlpha2] unable to determine single country (len:%1d) (countries:%v)", len(countries), countries)
+		return "", fmt.Errorf("[CertCountryAlpha2] unable to determine single country (len:%1d) (countries:%q)", len(countries), slices.Sorted(maps.Keys(countries)))
 	}
 
 	var country string

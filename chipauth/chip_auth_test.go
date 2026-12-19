@@ -915,6 +915,17 @@ func TestVerifyEvidence(t *testing.T) {
 		}
 	})
 
+	// A private key longer than the group order is rejected before the curve code uses it,
+	// even though it gives the same public key.
+	t.Run("TermPri longer than the group order", func(t *testing.T) {
+		e := *validEvidence
+		e.TermPri = append([]byte{0x00}, validEvidence.TermPri...)
+		result, err := VerifyEvidence(doc, &e)
+		if result != nil || err == nil || !strings.Contains(err.Error(), "TermPri:") {
+			t.Fatalf("expected a TermPri length error and nil result, got result %v, err %v", result, err)
+		}
+	})
+
 	t.Run("empty SmRapdu", func(t *testing.T) {
 		e := &document.ChipAuthEvidence{
 			TermPri:    validEvidence.TermPri,

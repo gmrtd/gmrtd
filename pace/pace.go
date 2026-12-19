@@ -27,7 +27,9 @@ package pace
 import (
 	"bytes"
 	"cmp"
+	"crypto/aes"
 	"crypto/cipher"
+	"crypto/des"
 	"crypto/elliptic"
 	"crypto/hmac"
 	"encoding/asn1"
@@ -258,6 +260,28 @@ func usablePaceInfo(paceInfo *document.PaceInfo) (*PaceConfig, *DomainParams, er
 	return config, params, nil
 }
 
+// maxNonceBlocks is the longest PACE nonce accepted, in cipher blocks. ICAO 9303-11 allows any
+// whole number of blocks, and chips send one. The generic curve code multiplies by the nonce
+// bit by bit, so a long one from a hostile chip or relay would stall the read, and an empty one
+// decrypts to a nonce that doesn't depend on the password.
+const maxNonceBlocks = 4
+
+// checkNonceLen returns an error unless nonce is one to maxNonceBlocks whole cipher blocks.
+func checkNonceLen(nonce []byte, blockSize int) error {
+	if len(nonce) == 0 || len(nonce)%blockSize != 0 || len(nonce) > maxNonceBlocks*blockSize {
+		return fmt.Errorf("invalid nonce length (%d)", len(nonce))
+	}
+	return nil
+}
+
+// blockSize returns the block size of the PACE cipher, which is 3DES or AES.
+func (paceConfig *PaceConfig) blockSize() int {
+	if paceConfig.cipher == cryptoutils.TDES {
+		return des.BlockSize
+	}
+	return aes.BlockSize
+}
+
 func (paceConfig *PaceConfig) decryptNonce(key, encryptedNonce []byte) ([]byte, error) {
 	var err error
 	var bcipher cipher.Block
@@ -265,6 +289,10 @@ func (paceConfig *PaceConfig) decryptNonce(key, encryptedNonce []byte) ([]byte, 
 	bcipher, err = cryptoutils.CipherForKey(paceConfig.cipher, key)
 	if err != nil {
 		return nil, fmt.Errorf("[decryptNonce] CipherForKey error: %w", err)
+	}
+
+	if err = checkNonceLen(encryptedNonce, bcipher.BlockSize()); err != nil {
+		return nil, fmt.Errorf("[decryptNonce] %w", err)
 	}
 
 	iv := make([]byte, bcipher.BlockSize()) // 0'd IV
@@ -280,7 +308,14 @@ func (paceConfig *PaceConfig) decryptNonce(key, encryptedNonce []byte) ([]byte, 
 // s: nonce (from chip)
 // Hxy: shared secret (derived earlier from ECDH)
 // ec: elliptic curve (domain parameters)
-func doGenericMappingEC(s []byte, H *cryptoutils.EcPoint, ec elliptic.Curve) *cryptoutils.EcPoint {
+//
+// A nonce that is zero modulo the group order is an error: the mapped generator would be H
+// alone, which doesn't depend on the password.
+func doGenericMappingEC(s []byte, H *cryptoutils.EcPoint, ec elliptic.Curve) (*cryptoutils.EcPoint, error) {
+	if new(big.Int).Mod(new(big.Int).SetBytes(s), ec.Params().N).Sign() == 0 {
+		return nil, fmt.Errorf("[doGenericMappingEC] nonce is zero modulo the group order")
+	}
+
 	var sGx, sGy *big.Int
 
 	sGx, sGy = ec.ScalarBaseMult(s)
@@ -289,7 +324,7 @@ func doGenericMappingEC(s []byte, H *cryptoutils.EcPoint, ec elliptic.Curve) *cr
 
 	out.X, out.Y = ec.Add(sGx, sGy, H.X, H.Y)
 
-	return &out
+	return &out, nil
 }
 
 // dynamic authentication data - (TLV) 7C <tag> <data>
@@ -408,7 +443,10 @@ func (pace *Pace) mapNonceGmEcDh(domainParams *DomainParams, s []byte) (mapped_g
 	//
 	// Mapped G
 	//
-	mapped_g = doGenericMappingEC(s, termShared, domainParams.ec)
+	mapped_g, err = doGenericMappingEC(s, termShared, domainParams.ec)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
+	}
 
 	return mapped_g, pubMapIC, termMapPri, termMapPub, nil
 }
@@ -632,6 +670,9 @@ func (pace *Pace) doCamEcdh(paceConfig *PaceConfig, domainParams *DomainParams, 
 	caIC, err := decryptEcadIC(paceConfig.cipher, pace.nfcSession.SM().KsEnc(), ecadIC)
 	if err != nil {
 		return fmt.Errorf("[doCamEcdh] %w", err)
+	}
+	if err = cryptoutils.CheckScalarLen(domainParams.ec, caIC); err != nil {
+		return fmt.Errorf("[doCamEcdh] CA_IC: %w", err)
 	}
 
 	// 4.4.3.5.2 Verification by the terminal
@@ -988,6 +1029,16 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 		return nil, fmt.Errorf("[VerifyEvidence] domain params are not ECDH")
 	}
 
+	if err = checkNonceLen(evidence.Nonce, paceConfig.blockSize()); err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] Nonce: %w", err)
+	}
+	if err = cryptoutils.CheckScalarLen(domainParams.ec, evidence.TermMapPri); err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] TermMapPri: %w", err)
+	}
+	if err = cryptoutils.CheckScalarLen(domainParams.ec, evidence.TermKaPri); err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] TermKaPri: %w", err)
+	}
+
 	chipMapPub, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, evidence.ChipMapPub)
 	if err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] DecodeX962EcPoint(ChipMapPub) error: %w", err)
@@ -1017,7 +1068,10 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 
 	// re-derive mapping shared secret and mapped generator
 	H := cryptoutils.DoEcDh(evidence.TermMapPri, chipMapPub, domainParams.ec)
-	G := doGenericMappingEC(evidence.Nonce, H, domainParams.ec)
+	G, err := doGenericMappingEC(evidence.Nonce, H, domainParams.ec)
+	if err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] %w", err)
+	}
 
 	// re-derive terminal KA public key using the mapped generator (mirrors keyAgreementGmEcDh)
 	var termKaPub cryptoutils.EcPoint
@@ -1045,6 +1099,9 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 	caIC, err := decryptEcadIC(paceConfig.cipher, ksEnc, evidence.EcadIC)
 	if err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] %w", err)
+	}
+	if err = cryptoutils.CheckScalarLen(domainParams.ec, caIC); err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] CA_IC: %w", err)
 	}
 
 	// get chip static public key from CardSecurity

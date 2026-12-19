@@ -161,6 +161,11 @@ func TestVerifyOptionalDataCheckdigit(t *testing.T) {
 // fillers still have a computed check digit ('0'). Found by FuzzConvertMrzToMrzi, where an
 // all-filler date of expiry with a '<' check digit was accepted and put '<' into the MRZi.
 func TestVerifyCheckdigitFillersRequireCheckDigit(t *testing.T) {
+	// The check digit comes from the document, so the error quotes it.
+	if err := verifyCheckdigit(fieldDateOfBirth, "740812", "\x1b"); err == nil || strings.ContainsRune(err.Error(), 0x1b) {
+		t.Errorf("expected the check digit quoted in the error, got %q", err)
+	}
+
 	if err := verifyCheckdigit(fieldDateOfExpiry, "<<<<<<", "<"); err == nil {
 		t.Errorf("expected error for '<' check digit")
 	}

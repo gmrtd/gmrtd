@@ -14,6 +14,7 @@ import (
 	"github.com/gmrtd/gmrtd/cms"
 	"github.com/gmrtd/gmrtd/document"
 	"github.com/gmrtd/gmrtd/htmlreport"
+	"github.com/gmrtd/gmrtd/internal/termsafe"
 	"github.com/gmrtd/gmrtd/internal/version"
 	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/verifier"
@@ -185,7 +186,7 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			os.Exit(0)
 		}
-		log.Printf("%s", err)
+		log.Print(termsafe.Escape(err.Error()))
 		os.Exit(1)
 	}
 }

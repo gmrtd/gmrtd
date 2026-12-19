@@ -134,6 +134,26 @@ func TestParseLdsSecurityObjectRejectsDuplicateDataGroup(t *testing.T) {
 	}
 }
 
+// Signer certificates from different countries leave the SOD without a single country. The
+// countries come from the certificates, so the error quotes them.
+func TestCertCountryAlpha2SeveralCountries(t *testing.T) {
+	sod, err := NewSOD(sampleSodBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	certs := &sod.SD.Certificates
+	other := bytes.Clone(certs.Bytes)
+	issuerCountry := bytes.Index(other, utils.HexToBytes("060355040613024154")) // countryName "AT"
+	copy(other[issuerCountry+7:], "\x1b]")
+	certs.Bytes = append(bytes.Clone(certs.Bytes), other...)
+
+	_, err = sod.CertCountryAlpha2()
+	if err == nil || strings.ContainsRune(err.Error(), 0x1b) || !strings.Contains(err.Error(), `(countries:["\x1b]" "AT"])`) {
+		t.Fatalf("expected both countries quoted in the error, got %q", err)
+	}
+}
+
 func TestNewSod(t *testing.T) {
 	/*
 	 * get the (default) CSCA Certificate-Pool

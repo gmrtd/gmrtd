@@ -27,7 +27,7 @@ func ResolveCountry(mrzAlpha3 string) (*CountryInfo, error) {
 
 	country := iso3166.ByAlpha3(mrzAlpha3)
 	if country == nil {
-		return nil, fmt.Errorf("[ResolveCountry] unable to resolve alpha-3 country code (%s)", mrzAlpha3)
+		return nil, fmt.Errorf("[ResolveCountry] unable to resolve alpha-3 country code (%q)", mrzAlpha3)
 	}
 
 	return &CountryInfo{Alpha3: country.Alpha3, Alpha2: country.Alpha2, Name: country.Name}, nil
