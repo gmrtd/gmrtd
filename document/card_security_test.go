@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	cms "github.com/gmrtd/gmrtd/cms"
@@ -115,5 +116,35 @@ func TestNewCardSecurityDE(t *testing.T) {
 			(len(cardSecurity.SecurityInfos.UnhandledInfos) != 1) {
 			t.Fatalf("Security-Info error")
 		}
+	}
+}
+
+func TestNewCardSecurityLimitsSignerInfos(t *testing.T) {
+	testCases := []struct {
+		name        string
+		signerInfos int
+		expErr      bool
+	}{
+		{name: "as issued", signerInfos: 1},
+		{name: "at the limit", signerInfos: maxSignerInfos},
+		{name: "over the limit", signerInfos: maxSignerInfos + 1, expErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cardSecurity, err := NewCardSecurity(withRepeatedSignerInfos(t, deCardSecurityFile, tc.signerInfos))
+			if tc.expErr {
+				if err == nil || !strings.Contains(err.Error(), "too many SignerInfos") {
+					t.Fatalf("expected a too many SignerInfos error, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got := len(cardSecurity.SD.SignerInfos); got != tc.signerInfos {
+				t.Errorf("expected %d SignerInfos, got %d", tc.signerInfos, got)
+			}
+		})
 	}
 }
