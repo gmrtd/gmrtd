@@ -13,6 +13,16 @@ import (
 	"github.com/gmrtd/gmrtd/utils"
 )
 
+// mustEmbeddedCertificates parses the certificates embedded in sd, failing the test on error.
+func mustEmbeddedCertificates(t *testing.T, sd *SignedData) *GenericCertPool {
+	t.Helper()
+	sdCerts, err := sd.embeddedCertificates()
+	if err != nil {
+		t.Fatalf("embeddedCertificates error: %v", err)
+	}
+	return sdCerts
+}
+
 // TestSelectCertificateBasic tests certificate selection by SKI
 func TestSelectCertificateBasic(t *testing.T) {
 	// Use real signed data from tests
@@ -30,7 +40,7 @@ func TestSelectCertificateBasic(t *testing.T) {
 	si := &sd.SignerInfos[0]
 
 	// Test selectCertificate (helper method)
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err != nil {
 		t.Fatalf("selectCertificate failed: %v", err)
 	}
@@ -56,7 +66,7 @@ func TestSelectCertificateWithoutCertificates(t *testing.T) {
 
 	si := &sd.SignerInfos[0]
 
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("Expected error when selecting certificate from empty list")
 	}
