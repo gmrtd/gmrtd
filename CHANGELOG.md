@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.10](https://github.com/gmrtd/gmrtd/compare/v1.11.9...v1.11.10) (2026-12-19)
+
+
+### Bug Fixes
+
+* bound the cost of verifying and summarising signed data ([#661](https://github.com/gmrtd/gmrtd/issues/661)) ([139fc53](https://github.com/gmrtd/gmrtd/commit/139fc53ea81044c43f837ba8030891a4923ddead))
+* remove the ECDSA curve retry and bound costs of hostile input ([#662](https://github.com/gmrtd/gmrtd/issues/662)) ([4857ea1](https://github.com/gmrtd/gmrtd/commit/4857ea138048fd176b9394c7a047bb584041ab96))
+
 ## [1.11.9](https://github.com/gmrtd/gmrtd/compare/v1.11.8...v1.11.9) (2026-12-18)
 
 
