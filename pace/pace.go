@@ -966,12 +966,13 @@ const maxEvidenceFieldLen = 1024
 // Steps 1–7 form a complete chain: TermMapPri determines TermMapPub (equality-checked
 // against the stored value), Nonce and TermMapPri determine G', G' and TermKaPri
 // determine TermKaPub (equality-checked against the stored value), and the KA shared
-// secret derives ksEnc that decrypts EcadIC for the CAM proof. Any single-field
-// post-capture modification breaks the chain.
+// secret derives ksEnc that decrypts EcadIC for the CAM proof. Changing one field alone
+// breaks the chain, but that is not tamper detection: the bundle holds every terminal
+// private key, so whoever holds it can change fields together and rebuild the chain.
 //
-// Structural tamper gap: ChipKaPub and EcadIC can be replaced simultaneously by anyone
-// who reads the bundle. Because TermKaPri is stored (it is needed to verify TermKaPub
-// in step 4), an attacker can compute kaShared = TermKaPri·ChipKaPub, extract caIC =
+// For example, ChipKaPub and EcadIC can be replaced together by anyone who reads the
+// bundle. Because TermKaPri is stored (it is needed to verify TermKaPub in step 4), an
+// attacker can compute kaShared = TermKaPri·ChipKaPub, extract caIC =
 // Decrypt(ksEnc, EcadIC), choose any replacement ChipKaPub', derive ksEnc' from
 // TermKaPri·ChipKaPub', and produce EcadIC' = Encrypt(ksEnc', caIC). The CAM formula
 // passes because caIC and pkIC are unchanged. This gap cannot be closed without removing
@@ -985,10 +986,8 @@ const maxEvidenceFieldLen = 1024
 // live session secure (ChipMapPub is sent before TermKaPub is known, so ksEnc is not
 // yet determined) is not preserved in the offline evidence.
 //
-// This function is therefore best understood as tamper-detection on evidence captured
-// by a trusted terminal, subject to the structural gap above. The overall security claim
-// requires trusting the capturing terminal and must be paired with Passive Authentication
-// to confirm CardSecurity is bound to a trusted CSCA chain.
+// A result therefore only means something when the evidence came, unaltered, from a
+// terminal the caller trusts, and CardSecurity passed Passive Authentication.
 func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) (*document.PaceCamResult, error) {
 	if evidence == nil {
 		return nil, fmt.Errorf("[VerifyEvidence] evidence is nil")

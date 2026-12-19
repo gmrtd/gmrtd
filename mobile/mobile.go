@@ -488,12 +488,12 @@ func NewVerifier() *Verifier {
 }
 
 // WithAAChallenge sets a caller-supplied 8-byte challenge to bind against the
-// AA evidence nonce during verification. Security-conscious callers should
-// always supply their own challenge — this is what closes the relay-attack
-// window. When set and AA evidence is present, Verify returns a hard error if
-// the evidence nonce does not match the supplied challenge, or if the AA
-// signature itself fails to verify. See Reader.WithAAChallenge for the
-// corresponding read-side method.
+// AA evidence nonce during verification. Issue a random challenge for each read
+// and accept it only once: AA evidence for a known or reused challenge can be
+// replayed from an earlier read. When set and AA evidence is present, Verify
+// returns a hard error if the evidence nonce does not match the supplied
+// challenge, or if the AA signature itself fails to verify. See
+// Reader.WithAAChallenge for the corresponding read-side method.
 //
 // Unless WithTrustedSource is set, AA bound to this challenge is the only
 // replayed evidence counted towards chipAuthenticity: CA/PACE-CAM evidence
@@ -546,7 +546,9 @@ func (v *Verifier) Verify(data []byte) (doc *Document, err error) {
 // WithTrustedSource declares that the evidence was captured by a trusted reader
 // (e.g. the caller's own kiosk, or an app whose integrity it has attested), so
 // replayed CA, PACE-CAM and AA evidence counts towards chipAuthenticity even
-// without an AA challenge. See verifier.Verifier.WithTrustedSource.
+// without an AA challenge. The evidence can't show where it came from or that it
+// wasn't changed on the way, so the file itself must be authenticated, for
+// example signed by the reader. See verifier.Verifier.WithTrustedSource.
 func (v *Verifier) WithTrustedSource() *Verifier {
 	v.mu.Lock()
 	defer v.mu.Unlock()

@@ -120,7 +120,7 @@ go run ./cmd/gmrtd-reader --can <CAN>
 # ✅ Offline Document Verifier (gmrtd-verify)
 Verifies a serialised CBOR document offline — no NFC hardware required. The CBOR blob is the output of `DocumentEx.ToCbor()`, typically produced by `gmrtd-reader` or the mobile SDK; the verifier replays chip authentication evidence and performs passive authentication, then opens the same HTML report as `gmrtd-reader`.
 
-> **Chip authenticity offline:** replayed evidence only proves the chip was present if the reader that captured it is trusted. Chip Authentication and PACE-CAM evidence can be produced by anyone holding the reader's ephemeral keys, and Active Authentication evidence can be replayed from an earlier read. By default the evidence source is treated as **untrusted**, so *Authentic Chip* only reports Active Authentication bound to a `-challenge` you issued before the read. Use `-trusted-source` (`Verifier.WithTrustedSource()` / mobile `Verifier.WithTrustedSource()`) only for evidence captured by a reader you control.
+> **Chip authenticity offline:** replayed evidence only proves the chip was present if the reader that captured it is trusted. Chip Authentication and PACE-CAM evidence can be produced by anyone holding the reader's ephemeral keys, and Active Authentication evidence can be replayed from an earlier read. By default the evidence source is treated as **untrusted**, so *Authentic Chip* only reports Active Authentication bound to a `-challenge` you issued before the read. Use `-trusted-source` (`Verifier.WithTrustedSource()` / mobile `Verifier.WithTrustedSource()`) only when the file comes, unaltered, from a reader you control. The evidence can't show either, so authenticate the file itself, for example by having the reader sign it.
 
 > **Images offline:** the data is only trusted when every data group gmrtd reads that EF.SOD lists is present, apart from the images (DG2 and DG7). A read can skip those (`SkipImages()`), and the verifier can't tell a skipped image from one left out of the export, so if you rely on the face image, check that the document has it. A live read without `SkipImages()` requires them too.
 
@@ -143,6 +143,7 @@ cat document.gmrtd | go run ./cmd/gmrtd-verify -file -
 ```bash
 go run ./cmd/gmrtd-verify -file document.gmrtd -challenge 0102030405060708
 ```
+Use a random challenge that you issued for this read, and accept it only once: Active Authentication evidence for a known or reused challenge can be replayed from an earlier read.
 
 ### Evidence from a trusted reader
 ```bash
@@ -154,7 +155,7 @@ go run ./cmd/gmrtd-verify -file document.gmrtd -trusted-source
 |---|---|
 | `-file <path>` | Path to a CBOR document of up to 8 MiB (use `-` for stdin) |
 | `-challenge <hex>` | 8-byte AA nonce challenge (16 hex chars); binds against AA evidence to close the relay-attack window. Required for chip authenticity unless `-trusted-source` is set |
-| `-trusted-source` | Treat the evidence as captured by a trusted reader, so Chip Authentication, PACE-CAM and unbound Active Authentication evidence count towards chip authenticity |
+| `-trusted-source` | Treat the evidence as captured by a trusted reader and received unaltered, so Chip Authentication, PACE-CAM and unbound Active Authentication evidence count towards chip authenticity |
 | `-debug` | Enable debug logging |
 
 > Uses the same built-in CSCA trust stores as `gmrtd-reader`. See [CSCA Trust Stores](#-csca-trust-stores) for coverage.

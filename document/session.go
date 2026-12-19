@@ -44,14 +44,16 @@ type Session struct {
 // OfflineVerification records how far chip authentication evidence replayed offline can be
 // trusted. It is set by the verifier from its own configuration, never from the evidence file.
 //
-// CA and PACE-CAM evidence only shows the evidence was not modified after capture: whoever
-// captured it knew the terminal's ephemeral private key, so could have produced it without the
-// chip. It therefore only counts when the caller vouches that the capturing reader is trusted.
-// AA evidence proves the chip signed the nonce, but without a verifier-issued challenge the
-// signature may be replayed from an earlier read.
+// CA and PACE-CAM evidence proves nothing by itself: the file holds the terminal's ephemeral
+// private keys, so anyone with the file can change it, and anyone with the document's DG14 or
+// EF.CardSecurity can create evidence that verifies, without the chip. It therefore only counts
+// when the caller vouches that the file came, unaltered, from a reader it trusts. AA evidence
+// proves the chip signed the nonce, but without a verifier-issued challenge the signature may
+// be replayed from an earlier read.
 type OfflineVerification struct {
-	// TrustedSource is the caller's assertion that the evidence was captured by a trusted reader
-	// (e.g. its own kiosk or an attested app), so replayed CA/PACE-CAM/AA evidence is accepted.
+	// TrustedSource is the caller's assertion that the evidence file came, unaltered, from a
+	// trusted reader (e.g. its own kiosk, or an attested app whose exports it authenticates),
+	// so replayed CA/PACE-CAM/AA evidence is accepted.
 	TrustedSource bool `json:"trustedSource"`
 
 	// AAChallengeBound reports that the verifier validated the AA signature over its supplied challenge.
@@ -207,12 +209,11 @@ func (result PaceCamResult) MarshalJSON() ([]byte, error) {
 // include this. Active Authentication, where the passport supports it, provides an
 // equivalent proof via a conventional signature.
 //
-// This evidence is best understood as tamper-detection on material captured by a trusted
-// terminal. Most single-field modifications break the cryptographic chain. Exception:
-// ChipKaPub and EcadIC can be replaced simultaneously by anyone who reads the bundle
-// (see pace.VerifyEvidence for details). It must be paired with Passive Authentication
-// (binding CardSecurity to a CSCA chain) and trust in the capturing terminal for the
-// overall claim to be meaningful.
+// Nor is the evidence tamper-evident: it holds the terminal's ephemeral private keys, so
+// anyone with the bundle can change fields and rebuild a consistent chain (see
+// pace.VerifyEvidence). It only means something when the file came, unaltered, from a
+// reader the verifier trusts, together with Passive Authentication (binding CardSecurity
+// to a CSCA chain).
 //
 // The terminal ephemeral private keys are safe to include: they are generated fresh for
 // each PACE session and carry no value once the session ends.
@@ -309,10 +310,9 @@ type ActiveAuthResult struct {
 // An offline-verifiable proof of chip key possession would require the chip to produce a
 // signature over a session transcript using skCA_IC — CA does not include this.
 //
-// This evidence is best understood as tamper-detection on material captured by a trusted
-// terminal: any post-capture modification breaks the MAC chain. It must be paired with
-// Passive Authentication (binding DG14 to a CSCA chain) and trust in the capturing
-// terminal for the overall claim to be meaningful.
+// Nor is the evidence tamper-evident: anyone with the bundle can change it and compute a new
+// MAC with TermPri. It only means something when the file came, unaltered, from a reader the
+// verifier trusts, together with Passive Authentication (binding DG14 to a CSCA chain).
 //
 // The terminal ephemeral private key is safe to include: it is generated fresh for each
 // CA session and carries no value once the session ends.

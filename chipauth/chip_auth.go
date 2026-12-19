@@ -609,14 +609,11 @@ const maxEvidenceFieldLen = 1024
 // before it can respond, but the command is not captured in the evidence, so the
 // verifier cannot check this.
 //
-// This function is therefore best understood as tamper-detection on evidence captured
-// by a trusted terminal: any post-capture modification to any field breaks the MAC
-// chain. It must be paired with Passive Authentication (binding DG14 to a CSCA chain)
-// and trust in the capturing terminal for the overall claim to be meaningful.
-//
-// This function does not perform replay detection. Applications should implement
-// their own checks (e.g. tracking previously seen evidence) to prevent a valid
-// evidence payload from being replayed.
+// Nor does it detect tampering: anyone with the evidence can change any field and compute
+// a new MAC with TermPri. A result only means something when the evidence came, unaltered,
+// from a terminal the caller trusts, and DG14 passed Passive Authentication. Tracking
+// evidence already seen doesn't help against forgery, since new evidence costs nothing to
+// make.
 func VerifyEvidence(doc *document.Document, evidence *document.ChipAuthEvidence) (*document.ChipAuthResult, error) {
 	if evidence == nil {
 		return nil, fmt.Errorf("[VerifyEvidence] evidence is nil")
