@@ -1,9 +1,11 @@
 package cms
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/asn1"
 	"errors"
+	"log/slog"
 	"math/big"
 	"strings"
 	"testing"
@@ -426,27 +428,57 @@ func TestSignerInfoVerifyHasherError(t *testing.T) {
 	}
 }
 
-func TestSignerInfoVerifySelectCertificateError(t *testing.T) {
+// Every entry point that selects a signer's certificate parses the embedded certificates
+// first, so malformed certificates are an error from each of them.
+func TestEmbeddedCertificatesParseError(t *testing.T) {
 	t.Parallel()
-
-	sd, err := ParseSignedData(utils.HexToBytes(atSODHex))
-	if err != nil {
-		t.Fatalf("ParseSignedData: %v", err)
-	}
-
-	// Replace Certificates.Bytes with garbage to trigger ParseCertificates failure.
-	sd.Certificates.Bytes = []byte{0xFF, 0x00}
 
 	config := NewDefaultCMSConfig()
 	refTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	config.ReferenceTime = &refTime
 
-	_, err = sd.SignerInfos[0].VerifyWithConfig(config, sd, &GenericCertPool{})
-	if err == nil {
-		t.Fatal("expected selectCertificate error")
+	testCases := []struct {
+		name string
+		call func(sd *SignedData) error
+	}{
+		{
+			name: "SignerInfo.VerifyWithConfig",
+			call: func(sd *SignedData) error {
+				_, err := sd.SignerInfos[0].VerifyWithConfig(config, sd, &GenericCertPool{})
+				return err
+			},
+		},
+		{
+			name: "SignedData.VerifyWithConfig",
+			call: func(sd *SignedData) error {
+				_, err := sd.VerifyWithConfig(config, &GenericCertPool{})
+				return err
+			},
+		},
+		{
+			name: "SignedData.SignerCertificates",
+			call: func(sd *SignedData) error {
+				_, err := sd.SignerCertificates()
+				return err
+			},
+		},
 	}
-	if !strings.Contains(err.Error(), "selectCertificate error") {
-		t.Errorf("unexpected error: %v", err)
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			sd, err := ParseSignedData(utils.HexToBytes(atSODHex))
+			if err != nil {
+				t.Fatalf("ParseSignedData: %v", err)
+			}
+			sd.Certificates.Bytes = []byte{0xFF, 0x00}
+
+			err = tc.call(sd)
+			if err == nil || !strings.Contains(err.Error(), "CertPool.Add error") {
+				t.Fatalf("expected a CertPool.Add error, got %v", err)
+			}
+		})
 	}
 }
 
@@ -1058,7 +1090,7 @@ func TestSelectCertificateFallbackSingleEmbeddedCert(t *testing.T) {
 	// SKI-based SID whose bytes match no embedded cert.
 	si := SignerInfo{Sid: asn1.RawValue{Tag: 0, Class: asn1.ClassContextSpecific, Bytes: []byte{0xde, 0xad, 0xbe, 0xef}}}
 
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err != nil {
 		t.Fatalf("expected fallback to succeed, got error: %v", err)
 	}
@@ -1084,12 +1116,48 @@ func TestSelectCertificateNoFallbackMultipleEmbeddedCerts(t *testing.T) {
 
 	si := SignerInfo{Sid: asn1.RawValue{Tag: 0, Class: asn1.ClassContextSpecific, Bytes: []byte{0xde, 0xad, 0xbe, 0xef}}}
 
-	_, err := si.selectCertificate(sd)
+	_, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error when SID matches nothing and multiple certs are embedded")
 	}
 	if !strings.Contains(err.Error(), "got:") {
 		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+// Listing the embedded certificates builds every issuer name, so it is skipped unless
+// debug logging is enabled. Not parallel: it replaces the default logger.
+func TestSelectCertificateListsEmbeddedCertificatesOnlyAtDebug(t *testing.T) {
+	cert1 := buildTestCertDER(t, testSKIBytes, nil, nil)
+	ski2 := []byte{0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33, 0x34}
+	cert2 := buildTestCertDER(t, ski2, nil, nil)
+	sd := &SignedData{Certificates: asn1.RawValue{Bytes: append(append([]byte{}, cert1...), cert2...)}}
+	si := SignerInfo{Sid: asn1.RawValue{Tag: 0, Class: asn1.ClassContextSpecific, Bytes: []byte{0xde, 0xad, 0xbe, 0xef}}}
+
+	testCases := []struct {
+		name      string
+		level     slog.Level
+		expListed int
+	}{
+		{name: "debug", level: slog.LevelDebug, expListed: 2},
+		{name: "info", level: slog.LevelInfo, expListed: 0},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: tc.level})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			if _, err := si.selectCertificate(mustEmbeddedCertificates(t, sd)); err == nil {
+				t.Fatal("expected no certificate to match the SignerIdentifier")
+			}
+
+			if got := strings.Count(logs.String(), `msg="selectCertificate - embedded cert" `); got != tc.expListed {
+				t.Errorf("expected %d embedded certificates listed, got %d", tc.expListed, got)
+			}
+		})
 	}
 }
 
@@ -1100,7 +1168,7 @@ func TestSelectCertificateNoFallbackWhenNoCerts(t *testing.T) {
 	sd := &SignedData{}
 	si := SignerInfo{Sid: asn1.RawValue{Tag: 0, Class: asn1.ClassContextSpecific, Bytes: []byte{0xde, 0xad, 0xbe, 0xef}}}
 
-	_, err := si.selectCertificate(sd)
+	_, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error when no certs are embedded")
 	}

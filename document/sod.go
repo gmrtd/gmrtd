@@ -5,6 +5,7 @@ import (
 	"encoding/asn1"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 
 	cms "github.com/gmrtd/gmrtd/cms"
@@ -57,9 +58,10 @@ func (f *SOD) GetRawData() []byte { return f.RawData }
 // NewSOD parses EF.SOD and its LDSSecurityObject. If the SignedData does not parse, it is
 // retried once after TLV re-encoding, for chips that use indefinite-length encoding. It
 // returns nil and no error if data is empty, and an error if the root tag cannot be
-// unwrapped, the SignedData is malformed, the content type is not an accepted LDS
-// security object type, or the LDSSecurityObject is malformed or repeats a data group
-// number. The signature is not verified here; see the passiveauth package.
+// unwrapped, the SignedData is malformed or has more than four SignerInfos, the content
+// type is not an accepted LDS security object type, or the LDSSecurityObject is malformed
+// or repeats a data group number. The signature is not verified here; see the
+// passiveauth package.
 func NewSOD(data []byte) (*SOD, error) {
 	var err error
 
@@ -86,6 +88,10 @@ func NewSOD(data []byte) (*SOD, error) {
 		}
 	}
 
+	if err = checkSignerInfoCount(out.SD); err != nil {
+		return nil, fmt.Errorf("[NewSOD] %w", err)
+	}
+
 	// verify the content-type is as expected
 	if !isValidEContentType(out.SD.Content.EContentType) {
 		return nil, fmt.Errorf("[NewSOD] Incorrect ContentType (got:%s)", out.SD.Content.EContentType.String())
@@ -97,6 +103,19 @@ func NewSOD(data []byte) (*SOD, error) {
 	}
 
 	return out, nil
+}
+
+// maxSignerInfos is the most SignerInfos accepted in EF.SOD and EF.CardSecurity. ICAO 9303
+// recommends one. Every SignerInfo is verified and summarised separately, so without a limit
+// a hostile file could multiply the cost of Passive Authentication and of its summary.
+const maxSignerInfos = 4
+
+// checkSignerInfoCount returns an error if sd has more than maxSignerInfos SignerInfos.
+func checkSignerInfoCount(sd *cms.SignedData) error {
+	if len(sd.SignerInfos) > maxSignerInfos {
+		return fmt.Errorf("too many SignerInfos (got:%d, max:%d)", len(sd.SignerInfos), maxSignerInfos)
+	}
+	return nil
 }
 
 // parseSignedDataWithDecodeEncodeRetry attempts to parse a CMS SignedData
@@ -233,7 +252,7 @@ func (sod SOD) CertCountryAlpha2() (string, error) {
 	}
 
 	if len(countries) != 1 {
-		return "", fmt.Errorf("[CertCountryAlpha2] unable to determine single country (len:%1d) (countries:%v)", len(countries), countries)
+		return "", fmt.Errorf("[CertCountryAlpha2] unable to determine single country (len:%1d) (countries:%q)", len(countries), slices.Sorted(maps.Keys(countries)))
 	}
 
 	var country string

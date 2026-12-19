@@ -24,9 +24,9 @@ func (f *CardSecurity) GetRawData() []byte { return f.RawData }
 
 // NewCardSecurity parses EF.CardSecurity as a CMS SignedData and decodes the
 // SecurityInfos in its content. It returns nil and no error if data is empty, and an
-// error if the SignedData is malformed, its content type is not id-SecurityObject or the
-// SecurityInfos cannot be decoded. The signature is not verified here; see the
-// passiveauth package.
+// error if the SignedData is malformed or has more than four SignerInfos, its content
+// type is not id-SecurityObject or the SecurityInfos cannot be decoded. The signature is
+// not verified here; see the passiveauth package.
 func NewCardSecurity(data []byte) (out *CardSecurity, err error) {
 	if len(data) < 1 {
 		return nil, nil
@@ -50,6 +50,10 @@ func NewCardSecurity(data []byte) (out *CardSecurity, err error) {
 		}
 
 		out.SD = sd
+
+		if err = checkSignerInfoCount(sd); err != nil {
+			return nil, err
+		}
 
 		// verify the content-type is as expected
 		if !sd.Content.EContentType.Equal(oid.OidSecurityObject) {

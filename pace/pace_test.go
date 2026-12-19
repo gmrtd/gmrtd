@@ -75,6 +75,61 @@ func TestDecryptNonce(t *testing.T) {
 	}
 }
 
+// The nonce must be one to maxNonceBlocks whole cipher blocks: an empty one decrypts to a nonce
+// that doesn't depend on the password, and a long one stalls the generic curve code.
+func TestDecryptNonceLength(t *testing.T) {
+	pace, err := paceConfigGetByOID(oid.OidPaceEcdhGmAesCbcCmac128)
+	if err != nil {
+		t.Fatalf("paceConfigGetByOID error: %s", err)
+	}
+	kKdf := utils.HexToBytes("89DED1B26624EC1E634C1989302849DD")
+
+	testCases := []struct {
+		name   string
+		len    int
+		expErr bool
+	}{
+		{name: "empty", len: 0, expErr: true},
+		{name: "partial block", len: 15, expErr: true},
+		{name: "one block", len: 16},
+		{name: "maximum", len: maxNonceBlocks * 16},
+		{name: "one block too many", len: (maxNonceBlocks + 1) * 16, expErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := pace.decryptNonce(kKdf, make([]byte, tc.len))
+			if tc.expErr != (err != nil) {
+				t.Fatalf("expected error: %v, got %v", tc.expErr, err)
+			}
+			if tc.expErr && !strings.Contains(err.Error(), "invalid nonce length") {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestPaceConfigBlockSize(t *testing.T) {
+	testCases := []struct {
+		oid asn1.ObjectIdentifier
+		exp int
+	}{
+		{oid: oid.OidPaceEcdhGm3DesCbcCbc, exp: 8},
+		{oid: oid.OidPaceEcdhGmAesCbcCmac128, exp: 16},
+		{oid: oid.OidPaceEcdhCamAesCbcCmac256, exp: 16},
+	}
+
+	for _, tc := range testCases {
+		paceConfig, err := paceConfigGetByOID(tc.oid)
+		if err != nil {
+			t.Fatalf("paceConfigGetByOID error: %s", err)
+		}
+		if got := paceConfig.blockSize(); got != tc.exp {
+			t.Errorf("blockSize for %s = %d, expected %d", tc.oid, got, tc.exp)
+		}
+	}
+}
+
 func TestDecryptNonceKeyLengthErr(t *testing.T) {
 	pace, err := paceConfigGetByOID(oid.OidPaceEcdhGmAesCbcCmac128)
 	if err != nil {
@@ -99,7 +154,10 @@ func TestDoGenericMappingEC(t *testing.T) {
 		utils.HexToBytes("60332EF2450B5D247EF6D3868397D398852ED6E8CAF6FFEEF6BF85CA57057FD5"),
 		utils.HexToBytes("0840CA7415BAF3E43BD414D35AA4608B93A2CAF3A4E3EA4E82C9C13D03EB7181"))
 
-	var mappedG *cryptoutils.EcPoint = doGenericMappingEC(s, termShared, domainParams.ec)
+	mappedG, err := doGenericMappingEC(s, termShared, domainParams.ec)
+	if err != nil {
+		t.Fatalf("doGenericMappingEC error: %v", err)
+	}
 
 	var expMappedG *cryptoutils.EcPoint = cryptoutils.NewEcPoint(
 		utils.HexToBytes("8CED63C91426D4F0EB1435E7CB1D74A46723A0AF21C89634F65A9AE87A9265E2"),
@@ -843,6 +901,23 @@ func TestMapNonceGmEcDhApduErr(t *testing.T) {
 	}
 }
 
+// A nonce of zero fails the mapping after the chip's mapping key is received, rather than giving
+// a generator that doesn't depend on the password.
+func TestMapNonceGmEcDhZeroNonce(t *testing.T) {
+	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
+	chipMapPub := cryptoutils.EncodeX962EcPoint(domainParams.ec, cryptoutils.NewEcPoint(domainParams.ec.Params().Gx.Bytes(), domainParams.ec.Params().Gy.Bytes()))
+	rApdu := append(encodeDynAuthData(0x82, chipMapPub), 0x90, 0x00)
+
+	var doc document.Document
+	pass := password.NewPasswordCan("123456")
+	pace := NewPace(iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: rApdu}), &doc, pass)
+
+	_, _, _, _, err := pace.mapNonceGmEcDh(domainParams, make([]byte, 16))
+	if err == nil || !strings.Contains(err.Error(), "nonce is zero") {
+		t.Fatalf("expected a zero nonce error, got %v", err)
+	}
+}
+
 func TestKeyAgreementGmEcDhApduErr(t *testing.T) {
 	// NB we expect an error when an APDU error occurs
 
@@ -903,6 +978,49 @@ func TestDoCamEcdhMappingNoEcadIcErr(t *testing.T) {
 	// NB we expect an error
 	if err == nil {
 		t.Fatalf("error expected")
+	}
+}
+
+// encryptCaIC encrypts caIC as a chip does in the PACE-CAM mutual authentication response.
+func encryptCaIC(t *testing.T, cipherAlg cryptoutils.BlockCipherAlg, ksEnc, caIC []byte) []byte {
+	t.Helper()
+	block, err := cryptoutils.CipherForKey(cipherAlg, ksEnc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iv := make([]byte, block.BlockSize())
+	block.Encrypt(iv, bytes.Repeat([]byte{0xff}, block.BlockSize()))
+	ecadIC, err := cryptoutils.CryptCBC(block, iv, cryptoutils.ISO9797Method2Pad(caIC, block.BlockSize()), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ecadIC
+}
+
+// A CA_IC longer than the group order is rejected before it is used as a scalar.
+func TestDoCamEcdhRejectsLongCaIC(t *testing.T) {
+	var doc document.Document
+	var pass password.Password = *password.NewPasswordCan("123456")
+	nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{})
+	ksEnc := bytes.Repeat([]byte{0x11}, 32)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.AES, ksEnc, bytes.Repeat([]byte{0x22}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nfc.SetSecureMessaging(sm)
+	pace := NewPace(nfc, &doc, &pass)
+	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
+	pubMapIC := mustDecodeX962EcPoint(t, domainParams.ec, utils.HexToBytes("043d671a984bf1767209f49d46007b1566e5371ceaa1d7e0533ba3b593248bdb1798c2e316163a1be04deefe1eb6362f5ec9d59fc3b7f4cd36029b510bb924ba19"))
+
+	paceConfig, err := paceConfigGetByOID(oid.OidPaceEcdhCamAesCbcCmac256)
+	if err != nil {
+		t.Fatalf("paceConfigGetByOID error: %s", err)
+	}
+
+	ecadIC := encryptCaIC(t, cryptoutils.AES, ksEnc, bytes.Repeat([]byte{0x01}, 33))
+	err = pace.doCamEcdh(paceConfig, domainParams, pubMapIC, ecadIC)
+	if err == nil || !strings.Contains(err.Error(), "CA_IC") {
+		t.Fatalf("expected a CA_IC length error, got %v", err)
 	}
 }
 
@@ -1288,6 +1406,67 @@ func TestVerifyEvidenceOversizedField(t *testing.T) {
 				t.Fatalf("expected field size error and nil result, got result %v, err %v", result, err)
 			}
 		})
+	}
+}
+
+// Scalars longer than any genuine capture are rejected before the curve code uses them.
+func TestVerifyEvidenceRejectsLongScalars(t *testing.T) {
+	doc, evidence := setupDeCamEvidence(t)
+
+	paceConfig, err := paceConfigGetByOID(evidence.PaceOid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domainParams := mustStandardisedDomainParams(t, evidence.ParameterId)
+	orderLen := (domainParams.ec.Params().N.BitLen() + 7) / 8
+
+	// EcadIC re-encrypted to hold a CA_IC one byte longer than the group order.
+	chipKaPub := mustDecodeX962EcPoint(t, domainParams.ec, evidence.ChipKaPub)
+	ksEnc := cryptoutils.KDF(cryptoutils.EcDhSharedSecret(evidence.TermKaPri, chipKaPub, domainParams.ec),
+		cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)
+	longCaIC := encryptCaIC(t, paceConfig.cipher, ksEnc, bytes.Repeat([]byte{0x01}, orderLen+1))
+
+	for _, tc := range []struct {
+		name   string
+		modify func(*document.PaceCamEvidence)
+	}{
+		{"Nonce", func(e *document.PaceCamEvidence) { e.Nonce = make([]byte, (maxNonceBlocks+1)*16) }},
+		{"TermMapPri", func(e *document.PaceCamEvidence) { e.TermMapPri = append([]byte{0x00}, e.TermMapPri...) }},
+		{"TermKaPri", func(e *document.PaceCamEvidence) { e.TermKaPri = append([]byte{0x00}, e.TermKaPri...) }},
+		{"CA_IC", func(e *document.PaceCamEvidence) { e.EcadIC = longCaIC }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := *evidence
+			tc.modify(&input)
+			result, err := VerifyEvidence(doc, &input)
+			if result != nil || err == nil || !strings.Contains(err.Error(), tc.name+":") {
+				t.Fatalf("expected a %s length error and nil result, got result %v, err %v", tc.name, result, err)
+			}
+		})
+	}
+}
+
+func TestVerifyEvidenceRejectsZeroNonce(t *testing.T) {
+	doc, evidence := setupDeCamEvidence(t)
+
+	input := *evidence
+	input.Nonce = make([]byte, len(evidence.Nonce))
+	result, err := VerifyEvidence(doc, &input)
+	if result != nil || err == nil || !strings.Contains(err.Error(), "nonce is zero") {
+		t.Fatalf("expected a zero nonce error and nil result, got result %v, err %v", result, err)
+	}
+}
+
+// A nonce of zero modulo the group order would make the mapped generator independent of the
+// password.
+func TestDoGenericMappingECRejectsZeroNonce(t *testing.T) {
+	domainParams := mustStandardisedDomainParams(t, 13)
+	H := cryptoutils.NewEcPoint(domainParams.ec.Params().Gx.Bytes(), domainParams.ec.Params().Gy.Bytes())
+
+	for _, s := range [][]byte{make([]byte, 16), domainParams.ec.Params().N.Bytes()} {
+		if _, err := doGenericMappingEC(s, H, domainParams.ec); err == nil {
+			t.Errorf("expected an error for nonce %x", s)
+		}
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/sha512"
 	"encoding/asn1"
 	"math/big"
 	"testing"
@@ -15,10 +14,9 @@ import (
 	"github.com/osanderson/brainpool"
 )
 
-// The curve fallback exists for an LTU passport (#130, #220) whose signature values exceed
-// the order of its declared curve but are valid for another curve of the same size. This
-// uses that passport's R and S against an unrelated P-224 key: whichever curves are tried,
-// a signature the key did not make must still be rejected.
+// An LTU passport (#130, #220) has signature values that exceed the order of its declared
+// curve but are valid for another curve of the same size. This uses that passport's R and S
+// against an unrelated P-224 key: a signature the key did not make must be rejected.
 func TestVerifySignatureCurveMismatchFallback(t *testing.T) {
 	// Generate a P-224 key pair
 	privateKey, err := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
@@ -210,78 +208,47 @@ func buildPublicKeyDER(t *testing.T, curveOID asn1.ObjectIdentifier, x, y []byte
 	return keyDer
 }
 
-// TestVerifyECDSASignatureFallbackSucceeds reproduces the LTU passport bug end to end: the
-// key claims BrainpoolP224r1, but the signature was made on P-224 with an R beyond the
-// Brainpool order, so only the alternative-curve fallback can verify it. SHA-512 is longer
-// than the 224-bit order, so this also relies on crypto/ecdsa's own hash truncation.
-func TestVerifyECDSASignatureFallbackSucceeds(t *testing.T) {
-	privateKey, err := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
-	if err != nil {
-		t.Fatalf("GenerateKey error: %v", err)
+// A signature whose values are out of range for the key's curve is rejected, and only the
+// key's own curve is tried. Retrying on another curve of the same size used the key's point,
+// which is not on that curve: for brainpoolP192r1 the retry used the generic P-192 code,
+// which panics on such a point.
+func TestVerifySignatureOutOfRangeTriesOnlyKeyCurve(t *testing.T) {
+	testCases := []struct {
+		name     string
+		curve    elliptic.Curve
+		curveOid asn1.ObjectIdentifier
+	}{
+		{name: "P-224", curve: elliptic.P224(), curveOid: oid.OidSecp224r1},
+		{name: "brainpoolP192r1", curve: brainpool.P192r1(), curveOid: oid.OidBrainpoolP192r1},
 	}
 
-	digest := sha512.Sum512([]byte("test data for curve fallback"))
-	bpOrder := brainpool.P224r1().Params().N
-
-	// ~1 in 6 P-224 signatures have R above the Brainpool order; bounded so a
-	// pathological RNG can't hang the test.
-	var sig []byte
-	for i := 0; i < 1000 && sig == nil; i++ {
-		r, s, err := ecdsa.Sign(rand.Reader, privateKey, digest[:])
-		if err != nil {
-			t.Fatalf("Sign error: %v", err)
-		}
-		if r.Cmp(bpOrder) > 0 {
-			sig, err = asn1.Marshal(struct{ R, S *big.Int }{r, s})
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			params := tc.curve.Params()
+			byteLen := (params.BitSize + 7) / 8
+			key := buildPublicKeyDER(t, tc.curveOid, params.Gx.FillBytes(make([]byte, byteLen)), params.Gy.FillBytes(make([]byte, byteLen)))
+			// R at the order is out of range for the key's curve, but in range for the larger
+			// order of the other curve of the same size.
+			sig, err := asn1.Marshal(struct{ R, S *big.Int }{params.N, big.NewInt(1)})
 			if err != nil {
-				t.Fatalf("Marshal error: %v", err)
+				t.Fatal(err)
 			}
-		}
-	}
-	if sig == nil {
-		t.Fatal("couldn't generate a signature with R above the BrainpoolP224r1 order")
-	}
 
-	origDecode := decodeECDSAPublicKeyFn
-	defer func() {
-		decodeECDSAPublicKeyFn = origDecode
-	}()
+			verify := ecdsaVerifyASN1Fn
+			t.Cleanup(func() { ecdsaVerifyASN1Fn = verify })
+			var attempts int
+			ecdsaVerifyASN1Fn = func(pub *ecdsa.PublicKey, digest, sig []byte) bool {
+				attempts++
+				if pub.Curve.Params().N.Cmp(params.N) != 0 {
+					t.Fatalf("attempted verification on another curve (%s)", GetCurveName(pub.Curve))
+				}
+				return verify(pub, digest, sig)
+			}
 
-	decodeECDSAPublicKeyFn = func(pubKeyInfo []byte) (*ecdsa.PublicKey, error) {
-		return &ecdsa.PublicKey{Curve: brainpool.P224r1(), X: privateKey.X, Y: privateKey.Y}, nil
-	}
-
-	if err := verifyECDSASignature([]byte("pub"), digest[:], sig); err != nil {
-		t.Fatalf("expected fallback to P-224 to verify, got error: %v", err)
-	}
-
-	otherDigest := sha512.Sum512([]byte("different data"))
-	if err := verifyECDSASignature([]byte("pub"), otherDigest[:], sig); err == nil {
-		t.Fatal("expected error for a signature over different data, got nil")
-	}
-}
-
-func TestVerifySignatureSkipsOutOfRangeAlternativeCurve(t *testing.T) {
-	curve := elliptic.P224()
-	params := curve.Params()
-	key := buildPublicKeyDER(t, oid.OidSecp224r1, params.Gx.Bytes(), params.Gy.Bytes())
-	// R at the P-224 order exceeds the BrainpoolP224r1 order as well.
-	sig, err := asn1.Marshal(struct{ R, S *big.Int }{params.N, big.NewInt(1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	verify := ecdsaVerifyASN1Fn
-	t.Cleanup(func() { ecdsaVerifyASN1Fn = verify })
-	var attempts int
-	ecdsaVerifyASN1Fn = func(pub *ecdsa.PublicKey, digest, sig []byte) bool {
-		attempts++
-		if pub.Curve.Params().N.Cmp(params.N) != 0 {
-			t.Fatal("attempted verification on an out-of-range alternative curve")
-		}
-		return verify(pub, digest, sig)
-	}
-	digest := sha256.Sum256([]byte("curve range check"))
-	if err := VerifySignature(key, oid.OidHashAlgorithmSHA256, digest[:], oid.OidEcdsaWithSHA256, sig); err == nil || attempts != 1 {
-		t.Fatalf("expected rejection after the original curve attempt, got attempts=%d, err=%v", attempts, err)
+			digest := sha256.Sum256([]byte("curve range check"))
+			if err := VerifySignature(key, oid.OidHashAlgorithmSHA256, digest[:], oid.OidEcdsaWithSHA256, sig); err == nil || attempts != 1 {
+				t.Fatalf("expected rejection after one attempt on the key's curve, got attempts=%d, err=%v", attempts, err)
+			}
+		})
 	}
 }

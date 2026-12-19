@@ -2,6 +2,7 @@ package cms
 
 import (
 	"encoding/asn1"
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -226,6 +227,57 @@ func TestRDNSequenceEqualDifferentValueStillUnequal(t *testing.T) {
 	}
 }
 
+// Repeated attributes must be matched one to one, not just found somewhere in the other name.
+func TestRDNSequenceEqualRepeatedAttributes(t *testing.T) {
+	t.Parallel()
+	a := RDNSequence{RelativeDistinguishedNameSET{
+		makeAttr(oid.OidOrganizationName, "bund"), makeAttr(oid.OidOrganizationName, "bund"), makeAttr(oid.OidCountryName, "DE"),
+	}}
+	b := RDNSequence{RelativeDistinguishedNameSET{
+		makeAttr(oid.OidOrganizationName, "bund"), makeAttr(oid.OidCountryName, "DE"), makeAttr(oid.OidCountryName, "DE"),
+	}}
+	if a.Equal(b) || b.Equal(a) {
+		t.Fatal("names repeating different attributes must not be equal")
+	}
+	if !a.Equal(a) {
+		t.Fatal("a name must equal itself")
+	}
+}
+
+// Values that are not strings are compared by their encoding.
+func TestRDNSequenceEqualNonStringValue(t *testing.T) {
+	t.Parallel()
+	integer := func(content byte) RDNSequence {
+		return RDNSequence{RelativeDistinguishedNameSET{makeAttrTagged(oid.OidCommonName, asn1.TagInteger, []byte{content})}}
+	}
+	if !integer(1).Equal(integer(1)) {
+		t.Fatal("identical encodings should be equal")
+	}
+	if integer(1).Equal(integer(2)) {
+		t.Fatal("different encodings must not be equal")
+	}
+}
+
+// Names with thousands of attributes in a different order, case and spacing still match, and
+// one changed value still makes them differ. Comparing them used to take time quadratic in
+// the number of attributes.
+func TestRDNSequenceEqualManyAttributes(t *testing.T) {
+	t.Parallel()
+	const n = 3000
+	var a, b RelativeDistinguishedNameSET
+	for i := range n {
+		a = append(a, makeAttr(oid.OidOrganizationName, fmt.Sprintf("unit %d", i)))
+		b = append(b, makeAttr(oid.OidOrganizationName, fmt.Sprintf("UNIT  %d", n-1-i)))
+	}
+	if !(RDNSequence{a}).Equal(RDNSequence{b}) {
+		t.Fatal("names with the same attributes in a different order, case and spacing should be equal")
+	}
+	b[0] = makeAttr(oid.OidOrganizationName, "unit x")
+	if (RDNSequence{a}).Equal(RDNSequence{b}) {
+		t.Fatal("names with one different value must not be equal")
+	}
+}
+
 // ---------------------------------------------------------------------------
 // RDNSequence.Flatten
 // ---------------------------------------------------------------------------
@@ -369,7 +421,7 @@ func TestSelectCertificateUnsupportedSIDTag(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error for unsupported SID tag")
 	}
@@ -413,7 +465,7 @@ func TestSelectCertificateIssuerSerialNoMatchFallsBackToSoleCert(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err != nil {
 		t.Fatalf("expected fallback to the sole embedded cert, got error: %v", err)
 	}
@@ -449,7 +501,7 @@ func TestSelectCertificateMalformedIssuerSerial(t *testing.T) {
 	}
 
 	si := &sd.SignerInfos[0]
-	cert, err := si.selectCertificate(sd)
+	cert, err := si.selectCertificate(mustEmbeddedCertificates(t, sd))
 	if err == nil {
 		t.Fatal("expected error for malformed IssuerAndSerialNumber")
 	}

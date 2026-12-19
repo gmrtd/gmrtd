@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -299,6 +300,36 @@ func TestSecurityInfosContainsError(t *testing.T) {
 
 	if secInfos.Contains(cardAccessSecInfos) == nil {
 		t.Error("secInfos should *NOT* CONTAIN cardAccessSecInfos")
+	}
+}
+
+// EF.CardAccess and DG14 come from the chip, so comparing them must stay linear in the number
+// of entries: a quadratic comparison let a chip with thousands of entries stall the read.
+func TestSecurityInfosContainsManyEntries(t *testing.T) {
+	type entry struct{ Protocol asn1.ObjectIdentifier }
+
+	encode := func(entries []entry) *SecurityInfos {
+		raw, err := asn1.MarshalWithParams(entries, "set")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &SecurityInfos{RawData: raw}
+	}
+
+	entries := make([]entry, 5000)
+	for i := range entries {
+		entries[i].Protocol = asn1.ObjectIdentifier{1, 2, i + 1}
+	}
+	subset := slices.Clone(entries)
+	slices.Reverse(subset)
+
+	if err := encode(entries).Contains(encode(subset)); err != nil {
+		t.Fatalf("the same entries in reverse order should be contained: %v", err)
+	}
+
+	subset[0].Protocol = asn1.ObjectIdentifier{1, 3, 1}
+	if encode(entries).Contains(encode(subset)) == nil {
+		t.Fatal("an entry missing from the main set should be an error")
 	}
 }
 

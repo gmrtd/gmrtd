@@ -640,6 +640,9 @@ func VerifyEvidence(doc *document.Document, evidence *document.ChipAuthEvidence)
 	if err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] EcCurveAndPubKey error: %w", err)
 	}
+	if err = cryptoutils.CheckScalarLen(*curve, evidence.TermPri); err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] TermPri: %w", err)
+	}
 
 	// reconstruct the terminal keypair from the evidence
 	termPub, err := cryptoutils.DecodeX962EcPoint(*curve, evidence.TermPubKey)

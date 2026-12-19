@@ -489,20 +489,17 @@ func (secInfos *SecurityInfos) Contains(subsetSecInfos *SecurityInfos) error {
 		return fmt.Errorf("[SecInfos.Contains] ParseAsn1(subset) error: %w", err)
 	}
 
+	// A set of encodings keeps this linear: EF.CardAccess and DG14 come from the chip, so
+	// comparing every entry with every other would let one with many entries stall the read.
+	present := make(map[string]struct{}, len(tmpSecInfos))
+	for _, tmpSecInfo := range tmpSecInfos {
+		present[string(tmpSecInfo.Raw)] = struct{}{}
+	}
+
 	for _, tmpSubsetSecInfo := range tmpSubsetSecInfos {
-		var isPresent bool = false
-
-		for _, tmpSecInfo := range tmpSecInfos {
-			if bytes.Equal(tmpSubsetSecInfo.Raw, tmpSecInfo.Raw) {
-				isPresent = true
-				break
-			}
-		}
-
-		if !isPresent {
+		if _, ok := present[string(tmpSubsetSecInfo.Raw)]; !ok {
 			return fmt.Errorf("[SecInfos.Contains] does NOT contain SecInfo (oid:%s) (raw:%x)", tmpSubsetSecInfo.Protocol.String(), tmpSubsetSecInfo.Raw)
 		}
-
 	}
 
 	return nil

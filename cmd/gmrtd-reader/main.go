@@ -13,6 +13,7 @@ import (
 	"github.com/gmrtd/gmrtd/cms"
 	"github.com/gmrtd/gmrtd/document"
 	"github.com/gmrtd/gmrtd/htmlreport"
+	"github.com/gmrtd/gmrtd/internal/termsafe"
 	"github.com/gmrtd/gmrtd/internal/version"
 	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/passiveauth"
@@ -339,7 +340,7 @@ func readDocumentFromCard(
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		log.Printf("%s", err)
+		log.Print(termsafe.Escape(err.Error()))
 		os.Exit(1)
 	}
 }

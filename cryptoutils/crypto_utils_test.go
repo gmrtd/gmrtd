@@ -719,6 +719,33 @@ func TestDecodeX962EcPointReturnsExpectedCoordinates(t *testing.T) {
 	}
 }
 
+func TestCheckScalarLen(t *testing.T) {
+	testCases := []struct {
+		name   string
+		curve  elliptic.Curve
+		len    int
+		expErr bool
+	}{
+		{name: "P-256 at the order length", curve: elliptic.P256(), len: 32},
+		{name: "P-256 one byte longer", curve: elliptic.P256(), len: 33, expErr: true},
+		{name: "P-521 at the order length", curve: elliptic.P521(), len: 66},
+		{name: "P-521 one byte longer", curve: elliptic.P521(), len: 67, expErr: true},
+		{name: "brainpoolP512r1 at the order length", curve: brainpool.P512r1(), len: 64},
+		{name: "brainpoolP512r1 one byte longer", curve: brainpool.P512r1(), len: 65, expErr: true},
+		{name: "P-192 at the order length", curve: EllipticP192(), len: 24},
+		{name: "P-192 one byte longer", curve: EllipticP192(), len: 25, expErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := CheckScalarLen(tc.curve, make([]byte, tc.len))
+			if (err != nil) != tc.expErr {
+				t.Errorf("expected error: %v, got %v", tc.expErr, err)
+			}
+		})
+	}
+}
+
 func TestDoEcDh(t *testing.T) {
 	testCases := []struct {
 		ec         elliptic.Curve
