@@ -21,7 +21,7 @@ var (
 //go:embed master_list/DE_ROOT_CA_CSCA07.cer
 var de_masterListRootCA []byte
 
-//go:embed master_list/DE_ML_2026-10-01-11-50-52.ml
+//go:embed master_list/DE_ML_2026-12-03-10-19-33.ml
 var de_masterList []byte
 
 /*
