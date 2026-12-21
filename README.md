@@ -220,7 +220,7 @@ For convenience and interoperability testing, gmrtd includes built-in CSCA trust
 - [Netherlands (NL)](https://www.npkd.nl/masterlist.html)
 - [Indonesia – 2010 CSCA series](https://www.imigrasi.go.id/csca)
 
-Together these cover **121 countries**. These defaults can be replaced, extended, or disabled depending on your trust model.
+Together these cover **130 countries**. These defaults can be replaced, extended, or disabled depending on your trust model.
 
 ### Showing the trust chain
 `DocumentEx.Summary().PassiveAuth` (mobile: `Document.SummaryJson()`, under `passiveAuth`) describes the Passive Authentication result for display: the status (`VERIFIED`, `FAILED` or `NOT_PERFORMED`), the error, and for EF.SOD and EF.CardSecurity the certificate chain. Each certificate has its role (`DOCUMENT_SIGNER`, `CSCA` or `CSCA_LINK`), subject, issuer, validity, key type, signature algorithm, serial number, SKI/AKI and SHA-256 fingerprint. The same table appears in the HTML report produced by `gmrtd-reader` and `gmrtd-verify`.
