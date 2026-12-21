@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/gmrtd/gmrtd/compare/v1.11.10...v1.12.0) (2026-12-21)
+
+
+### Features
+
+* **csca:** update to latest DE CSCA master-list, dated 03/12/2026 ([#666](https://github.com/gmrtd/gmrtd/issues/666)) ([b9dcde6](https://github.com/gmrtd/gmrtd/commit/b9dcde639c4e43af6eee08fb311eb242ccf1a499))
+
 ## [1.11.10](https://github.com/gmrtd/gmrtd/compare/v1.11.9...v1.11.10) (2026-12-19)
 
 
