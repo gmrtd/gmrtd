@@ -3,8 +3,6 @@ package primecurve
 import (
 	"bytes"
 	"compress/gzip"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/asn1"
 	"encoding/hex"
@@ -16,8 +14,8 @@ import (
 	"github.com/gmrtd/gmrtd/oid"
 )
 
-func TestBrainpoolKnownAnswers(t *testing.T) {
-	testCases := []knownAnswer{
+func brainpoolKnownAnswers() []knownAnswer {
+	return []knownAnswer{
 		{
 			name:  "brainpoolP256r1 (RFC 7027 appendix A)",
 			curve: BrainpoolP256r1(),
@@ -107,8 +105,10 @@ func TestBrainpoolKnownAnswers(t *testing.T) {
 			signature: "3055022813663B2B361583DE98B2ED7792693BD951D8DC76127F2CB69FF48CFE08F80DDBB369CC573327464E0229008CC09F45B48929DC8F08B6A49C765F369285AFB76B097B4B43FF6F335F9B6F5F81B5BCBB4F800AB3",
 		},
 	}
+}
 
-	for _, tc := range testCases {
+func TestBrainpoolKnownAnswers(t *testing.T) {
+	for _, tc := range brainpoolKnownAnswers() {
 		tc.check(t)
 	}
 }
@@ -194,7 +194,7 @@ func TestBrainpoolWycheproofECDH(t *testing.T) {
 
 	testCases := []struct {
 		file        string
-		curve       elliptic.Curve
+		curve       *Curve
 		curveOid    asn1.ObjectIdentifier
 		expAccepted int
 		expRejected int
@@ -232,7 +232,7 @@ func TestBrainpoolWycheproofECDH(t *testing.T) {
 	}
 }
 
-func checkWycheproofECDH(t *testing.T, curve elliptic.Curve, curveOid asn1.ObjectIdentifier, vector wycheproofECDHVector) string {
+func checkWycheproofECDH(t *testing.T, curve *Curve, curveOid asn1.ObjectIdentifier, vector wycheproofECDHVector) string {
 	t.Helper()
 
 	point, ok := wycheproofPoint(mustDecodeHex(t, vector.Public), curveOid)
@@ -240,8 +240,7 @@ func checkWycheproofECDH(t *testing.T, curve elliptic.Curve, curveOid asn1.Objec
 		return "skipped"
 	}
 
-	x, y := elliptic.Unmarshal(curve, point)
-	if x == nil {
+	if curve.Validate(point) != nil {
 		if vector.Result == "valid" {
 			t.Errorf("#%d (%s): valid public key rejected", vector.TcId, vector.Comment)
 		}
@@ -252,9 +251,12 @@ func checkWycheproofECDH(t *testing.T, curve elliptic.Curve, curveOid asn1.Objec
 		return "accepted"
 	}
 
-	sharedX, _ := curve.ScalarMult(x, y, mustDecodeHex(t, vector.Private))
-	size := (curve.Params().BitSize + 7) / 8
-	if got := hex.EncodeToString(sharedX.FillBytes(make([]byte, size))); got != vector.Shared {
+	shared, err := curve.ScalarMult(point, mustDecodeHex(t, vector.Private))
+	if err != nil {
+		t.Errorf("#%d (%s): %s", vector.TcId, vector.Comment, err)
+		return "accepted"
+	}
+	if got := hex.EncodeToString(shared[1 : 1+curve.size]); got != vector.Shared {
 		t.Errorf("#%d (%s): shared secret %s, want %s", vector.TcId, vector.Comment, got, vector.Shared)
 	}
 
@@ -287,14 +289,14 @@ func wycheproofDigest(t *testing.T, sha string, msg []byte) []byte {
 	return digest[:]
 }
 
-// The signatures are verified by crypto/ecdsa, as in cms and activeauth, which exercises the
-// curve's multiplication of the base point and of a public key, and its addition.
+// The vectors probe the signature's encoding as much as the arithmetic: most of the invalid
+// ones are encodings that are not DER.
 func TestBrainpoolWycheproofECDSA(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
 		file     string
-		curve    elliptic.Curve
+		curve    *Curve
 		expTests int
 	}{
 		{"ecdsa_brainpoolP256r1_sha256_test.json.gz", BrainpoolP256r1(), 485},
@@ -309,16 +311,15 @@ func TestBrainpoolWycheproofECDSA(t *testing.T) {
 
 			tests := 0
 			for _, group := range vectors.TestGroups {
-				x, y := elliptic.Unmarshal(tc.curve, mustDecodeHex(t, group.PublicKey.Uncompressed))
-				if x == nil {
-					t.Fatalf("public key %s rejected", group.PublicKey.Uncompressed)
+				pub := mustDecodeHex(t, group.PublicKey.Uncompressed)
+				if err := tc.curve.Validate(pub); err != nil {
+					t.Fatalf("public key %s rejected: %s", group.PublicKey.Uncompressed, err)
 				}
-				pub := &ecdsa.PublicKey{Curve: tc.curve, X: x, Y: y}
 
 				for _, vector := range group.Tests {
 					tests++
 					digest := wycheproofDigest(t, group.Sha, mustDecodeHex(t, vector.Msg))
-					got := ecdsa.VerifyASN1(pub, digest, mustDecodeHex(t, vector.Sig))
+					got := tc.curve.VerifyECDSAASN1(pub, digest, mustDecodeHex(t, vector.Sig))
 					if want := vector.Result == "valid"; got != want {
 						t.Errorf("#%d (%s): verified = %t, want %t", vector.TcId, vector.Comment, got, want)
 					}

@@ -2,18 +2,17 @@ package pace
 
 import (
 	"bytes"
-	"crypto/elliptic"
 	"encoding/asn1"
 	"errors"
 	"github.com/gmrtd/gmrtd/internal/testlog"
 	"log/slog"
+	"math/big"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
 	"github.com/gmrtd/gmrtd/document"
-	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/password"
@@ -21,13 +20,44 @@ import (
 	"github.com/gmrtd/gmrtd/utils"
 )
 
-func mustDecodeX962EcPoint(t *testing.T, ec elliptic.Curve, data []byte) *cryptoutils.EcPoint {
+func mustDecodeX962EcPoint(t *testing.T, ec *cryptoutils.Curve, data []byte) *cryptoutils.EcPoint {
 	t.Helper()
-	point, err := cryptoutils.DecodeX962EcPoint(ec, data)
+	point, err := ec.DecodePoint(data)
 	if err != nil {
-		t.Fatalf("DecodeX962EcPoint error: %s", err)
+		t.Fatalf("DecodePoint error: %s", err)
 	}
 	return point
+}
+
+func mustEncodePoint(tb testing.TB, ec *cryptoutils.Curve, point *cryptoutils.EcPoint) []byte {
+	tb.Helper()
+	encoded, err := ec.EncodePoint(point)
+	if err != nil {
+		tb.Fatalf("EncodePoint error: %s", err)
+	}
+	return encoded
+}
+
+func mustScalarBaseMult(tb testing.TB, ec *cryptoutils.Curve, k []byte) *cryptoutils.EcPoint {
+	tb.Helper()
+	point, err := ec.ScalarBaseMult(k)
+	if err != nil {
+		tb.Fatalf("ScalarBaseMult error: %s", err)
+	}
+	return point
+}
+
+func mustBasePoint(tb testing.TB, ec *cryptoutils.Curve) *cryptoutils.EcPoint {
+	tb.Helper()
+	return mustScalarBaseMult(tb, ec, []byte{1})
+}
+
+// fixedKeys makes a key generator for Pace from one that returns fixed test keys, which
+// cannot fail.
+func fixedKeys(generate func(ec *cryptoutils.Curve) cryptoutils.EcKeypair) func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+	return func(ec *cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+		return generate(ec), nil
+	}
 }
 
 func mustStandardisedDomainParams(t *testing.T, paramID int) *DomainParams {
@@ -181,8 +211,8 @@ func TestBuild7F49(t *testing.T) {
 
 	rawOID := []byte{0x04, 0x00, 0x7F, 0x00, 0x07, 0x02, 0x02, 0x04, 0x02, 0x02}
 
-	tifdData := encodePubicKeyTemplate7F49(rawOID, cryptoutils.EncodeX962EcPoint(domainParams.ec, chipPub))
-	ticData := encodePubicKeyTemplate7F49(rawOID, cryptoutils.EncodeX962EcPoint(domainParams.ec, termPub))
+	tifdData := encodePubicKeyTemplate7F49(rawOID, mustEncodePoint(t, domainParams.ec, chipPub))
+	ticData := encodePubicKeyTemplate7F49(rawOID, mustEncodePoint(t, domainParams.ec, termPub))
 
 	expTifdData := utils.HexToBytes("7F494F060A04007F000702020402028641049E880F842905B8B3181F7AF7CAA9F0EFB743847F44A306D2D28C1D9EC65DF6DB7764B22277A2EDDC3C265A9F018F9CB852E111B768B326904B59A0193776F094")
 	if !bytes.Equal(expTifdData, tifdData) {
@@ -202,19 +232,19 @@ func TestSelectPaceConfig(t *testing.T) {
 		cardAccessBytes []byte
 		expOid          asn1.ObjectIdentifier
 		expIsEcdh       bool
-		expEc           elliptic.Curve
+		expEc           *cryptoutils.Curve
 	}{
 		{
 			cardAccessBytes: utils.HexToBytes("31283012060a04007f000702020402040201020201103012060a04007f00070202040604020102020110"),
 			expOid:          oid.OidPaceEcdhCamAesCbcCmac256,
 			expIsEcdh:       true,
-			expEc:           primecurve.BrainpoolP384r1(),
+			expEc:           cryptoutils.BrainpoolP384r1(),
 		},
 		{
 			cardAccessBytes: utils.HexToBytes("31283012060a04007f000702020406040201020201103012060a04007f00070202040204020102020110"),
 			expOid:          oid.OidPaceEcdhCamAesCbcCmac256,
 			expIsEcdh:       true,
-			expEc:           primecurve.BrainpoolP384r1(),
+			expEc:           cryptoutils.BrainpoolP384r1(),
 		},
 	}
 	for _, tc := range testCases {
@@ -453,9 +483,9 @@ func TestDoPace_GM_ECDH(t *testing.T) {
 		nfc = iso7816.NewNfcSession(transceiver)
 	}
 
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -497,7 +527,7 @@ func TestDoPace_GM_ECDH(t *testing.T) {
 	var pace *Pace = NewPace(nfc, &doc, pass)
 
 	// override EC key-generator (to ensure predictable keys)
-	pace.keyGeneratorEc = getTestKeyGenEc()
+	pace.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	paceResult, paceCamResult, err := pace.DoPACE()
 	if err != nil {
@@ -625,9 +655,9 @@ func TestDoPace_GM_ECDH_TDES_CBC_NZ(t *testing.T) {
 		nfc = iso7816.NewNfcSession(transceiver)
 	}
 
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -667,7 +697,7 @@ func TestDoPace_GM_ECDH_TDES_CBC_NZ(t *testing.T) {
 	var pace *Pace = NewPace(nfc, &doc, pass)
 
 	// override EC key-generator (to ensure predictable keys)
-	pace.keyGeneratorEc = getTestKeyGenEc()
+	pace.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	paceResult, paceCamResult, err := pace.DoPACE()
 	if err != nil {
@@ -726,9 +756,9 @@ func TestDoPace_CAM_ECDH_DE(t *testing.T) {
 		nfc = iso7816.NewNfcSession(transceiver)
 	}
 
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -768,7 +798,7 @@ func TestDoPace_CAM_ECDH_DE(t *testing.T) {
 	var pace *Pace = NewPace(nfc, &doc, pass)
 
 	// override EC key-generator (to ensure predictable keys)
-	pace.keyGeneratorEc = getTestKeyGenEc()
+	pace.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	paceResult, paceCamResult, err := pace.DoPACE()
 	if err != nil {
@@ -905,7 +935,7 @@ func TestMapNonceGmEcDhApduErr(t *testing.T) {
 // a generator that doesn't depend on the password.
 func TestMapNonceGmEcDhZeroNonce(t *testing.T) {
 	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
-	chipMapPub := cryptoutils.EncodeX962EcPoint(domainParams.ec, cryptoutils.NewEcPoint(domainParams.ec.Params().Gx.Bytes(), domainParams.ec.Params().Gy.Bytes()))
+	chipMapPub := mustEncodePoint(t, domainParams.ec, mustBasePoint(t, domainParams.ec))
 	rApdu := append(encodeDynAuthData(0x82, chipMapPub), 0x90, 0x00)
 
 	var doc document.Document
@@ -1096,12 +1126,11 @@ func newDeCamPace(tb testing.TB, transceiver iso7816.Transceiver, cardAccess *do
 	}
 
 	var idx int
-	keyGenEc := func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	keyGenEc := func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		if idx == 0 {
 			// the public key is derived on the requested curve, as the real generator does, so a
 			// fuzzed CardAccess selecting other domain parameters still gets a valid point
-			x, y := ec.ScalarBaseMult(deCamTermMapPri)
-			keypair = cryptoutils.EcKeypair{Pri: deCamTermMapPri, Pub: &cryptoutils.EcPoint{X: x, Y: y}}
+			keypair = cryptoutils.EcKeypair{Pri: deCamTermMapPri, Pub: mustScalarBaseMult(tb, ec, deCamTermMapPri)}
 		} else {
 			// NB public key is a dummy as PACE derives it from the mapped generator
 			keypair = cryptoutils.NewEcKeypair(deCamTermKaPri, []byte{0}, []byte{0})
@@ -1111,7 +1140,7 @@ func newDeCamPace(tb testing.TB, transceiver iso7816.Transceiver, cardAccess *do
 	}
 
 	pace := NewPace(iso7816.NewNfcSession(transceiver), &doc, pass)
-	pace.keyGeneratorEc = keyGenEc
+	pace.keyGeneratorEc = fixedKeys(keyGenEc)
 
 	return pace, &doc
 }
@@ -1418,12 +1447,15 @@ func TestVerifyEvidenceRejectsLongScalars(t *testing.T) {
 		t.Fatal(err)
 	}
 	domainParams := mustStandardisedDomainParams(t, evidence.ParameterId)
-	orderLen := (domainParams.ec.Params().N.BitLen() + 7) / 8
+	orderLen := (domainParams.ec.OrderBits() + 7) / 8
 
 	// EcadIC re-encrypted to hold a CA_IC one byte longer than the group order.
 	chipKaPub := mustDecodeX962EcPoint(t, domainParams.ec, evidence.ChipKaPub)
-	ksEnc := cryptoutils.KDF(cryptoutils.EcDhSharedSecret(evidence.TermKaPri, chipKaPub, domainParams.ec),
-		cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)
+	sharedSecret, err := domainParams.ec.SharedSecret(evidence.TermKaPri, chipKaPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ksEnc := cryptoutils.KDF(sharedSecret, cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)
 	longCaIC := encryptCaIC(t, paceConfig.cipher, ksEnc, bytes.Repeat([]byte{0x01}, orderLen+1))
 
 	for _, tc := range []struct {
@@ -1461,9 +1493,9 @@ func TestVerifyEvidenceRejectsZeroNonce(t *testing.T) {
 // password.
 func TestDoGenericMappingECRejectsZeroNonce(t *testing.T) {
 	domainParams := mustStandardisedDomainParams(t, 13)
-	H := cryptoutils.NewEcPoint(domainParams.ec.Params().Gx.Bytes(), domainParams.ec.Params().Gy.Bytes())
+	H := mustBasePoint(t, domainParams.ec)
 
-	for _, s := range [][]byte{make([]byte, 16), domainParams.ec.Params().N.Bytes()} {
+	for _, s := range [][]byte{make([]byte, 16), domainParams.ec.Order().Bytes()} {
 		if _, err := doGenericMappingEC(s, H, domainParams.ec); err == nil {
 			t.Errorf("expected an error for nonce %x", s)
 		}
@@ -1905,7 +1937,7 @@ const (
 	testTermMapPubYHex = "46d11970b5f76fb564c3b0e54b215528f647ec5a9ab209cdbe262e763d6119a1"
 )
 
-func testTermMapKeyGen(ec elliptic.Curve) cryptoutils.EcKeypair {
+func testTermMapKeyGen(ec *cryptoutils.Curve) cryptoutils.EcKeypair {
 	return cryptoutils.NewEcKeypair(
 		utils.HexToBytes(testTermMapPriHex),
 		utils.HexToBytes(testTermMapPubXHex),
@@ -1924,7 +1956,7 @@ func TestMapNonceGmEcDhBadInnerTag(t *testing.T) {
 	var doc document.Document
 	var pass password.Password = *password.NewPasswordCan("123456")
 	p := NewPace(iso7816.NewNfcSession(transceiver), &doc, &pass)
-	p.keyGeneratorEc = testTermMapKeyGen
+	p.keyGeneratorEc = fixedKeys(testTermMapKeyGen)
 
 	_, _, _, _, err := p.mapNonceGmEcDh(mustStandardisedDomainParams(t, 13), make([]byte, 16))
 	if err == nil {
@@ -1940,7 +1972,7 @@ func TestMapNonceGmEcDhBadEcPoint(t *testing.T) {
 	var doc document.Document
 	var pass password.Password = *password.NewPasswordCan("123456")
 	p := NewPace(iso7816.NewNfcSession(transceiver), &doc, &pass)
-	p.keyGeneratorEc = testTermMapKeyGen
+	p.keyGeneratorEc = fixedKeys(testTermMapKeyGen)
 
 	_, _, _, _, err := p.mapNonceGmEcDh(mustStandardisedDomainParams(t, 13), make([]byte, 16))
 	if err == nil {
@@ -1959,7 +1991,7 @@ func TestMapNonceGmEcDhSamePublicKeys(t *testing.T) {
 	var doc document.Document
 	var pass password.Password = *password.NewPasswordCan("123456")
 	p := NewPace(iso7816.NewNfcSession(transceiver), &doc, &pass)
-	p.keyGeneratorEc = testTermMapKeyGen
+	p.keyGeneratorEc = fixedKeys(testTermMapKeyGen)
 
 	_, _, _, _, err := p.mapNonceGmEcDh(mustStandardisedDomainParams(t, 13), make([]byte, 16))
 	if err == nil {
@@ -2145,7 +2177,7 @@ func TestDoPace_GM_ECDH_RestartsAfterExtendedLeRejected(t *testing.T) {
 
 	pace := NewPace(nfc, &doc, pass)
 	var idx int
-	pace.keyGeneratorEc = func(ec elliptic.Curve) cryptoutils.EcKeypair {
+	pace.keyGeneratorEc = fixedKeys(func(ec *cryptoutils.Curve) cryptoutils.EcKeypair {
 		idx++
 		switch idx {
 		case 1:
@@ -2158,7 +2190,7 @@ func TestDoPace_GM_ECDH_RestartsAfterExtendedLeRejected(t *testing.T) {
 		}
 		t.Fatalf("Invalid key-gen index (idx:%1d)", idx)
 		return cryptoutils.EcKeypair{}
-	}
+	})
 
 	paceResult, _, err := pace.DoPACE()
 	if err != nil {
@@ -2295,5 +2327,223 @@ func TestVerifyEvidenceIgnoresOverlongParameterID(t *testing.T) {
 	result, err := VerifyEvidence(doc, evidence)
 	if result != nil || err == nil || !strings.Contains(err.Error(), "Unable to get Public-Key for CAM") {
 		t.Fatalf("expected no usable CAM key, got result %v, err %v", result, err)
+	}
+}
+
+// These tests cover the points and scalars that the curve refuses: each must end PACE with an
+// error, where the arithmetic used before would have panicked or carried on with (0, 0).
+
+var errTestKeyGen = errors.New("no key")
+
+// badKeyGenerators are key generators whose key cannot be used.
+func badKeyGenerators(t *testing.T, ec *cryptoutils.Curve) map[string]func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+	t.Helper()
+
+	base := mustBasePoint(t, ec)
+	fixed := func(pri []byte, pub *cryptoutils.EcPoint) func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+		return func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+			return cryptoutils.EcKeypair{Pri: pri, Pub: pub}, nil
+		}
+	}
+
+	return map[string]func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error){
+		"generator fails": func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+			return cryptoutils.EcKeypair{}, errTestKeyGen
+		},
+		"public key not on the curve": fixed([]byte{0x02}, &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}),
+		"private key of zero":         fixed(make([]byte, 32), base),
+	}
+}
+
+func negated(ec *cryptoutils.Curve, point *cryptoutils.EcPoint) *cryptoutils.EcPoint {
+	return &cryptoutils.EcPoint{X: point.X, Y: new(big.Int).Sub(ec.Prime(), point.Y)}
+}
+
+func TestMapNonceGmEcDhRejectsUnusableKey(t *testing.T) {
+	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
+	chipMapPub := mustEncodePoint(t, domainParams.ec, mustScalarBaseMult(t, domainParams.ec, []byte{0x07}))
+	rApdu := append(encodeDynAuthData(0x82, chipMapPub), 0x90, 0x00)
+	nonce := utils.HexToBytes("3F00C4D39D153F2B2A214A078D899B22")
+
+	for name, keyGen := range badKeyGenerators(t, domainParams.ec) {
+		var doc document.Document
+		pace := NewPace(iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: rApdu}), &doc, password.NewPasswordCan("123456"))
+		pace.keyGeneratorEc = keyGen
+
+		mapped, pubMapIC, _, _, err := pace.mapNonceGmEcDh(domainParams, nonce)
+		if err == nil || mapped != nil || pubMapIC != nil {
+			t.Errorf("%s: mapNonceGmEcDh = %v, %v, %v, want an error", name, mapped, pubMapIC, err)
+		}
+	}
+}
+
+func TestKeyAgreementGmEcDhRejectsUnusableKey(t *testing.T) {
+	domainParams := mustStandardisedDomainParams(t, 13) // 13: Brainpool P256r1
+	mappedG := mustScalarBaseMult(t, domainParams.ec, []byte{0x05})
+	chipPub := mustEncodePoint(t, domainParams.ec, mustScalarBaseMult(t, domainParams.ec, []byte{0x07}))
+	rApdu := append(encodeDynAuthData(0x84, chipPub), 0x90, 0x00)
+
+	keyGens := badKeyGenerators(t, domainParams.ec)
+	// the key agreement derives its public key from the mapped generator and ignores the one
+	// that the generator returns
+	delete(keyGens, "public key not on the curve")
+
+	for name, keyGen := range keyGens {
+		var doc document.Document
+		transceiver := &iso7816.StaticTransceiver{RApdu: rApdu}
+		pace := NewPace(iso7816.NewNfcSession(transceiver), &doc, password.NewPasswordCan("123456"))
+		pace.keyGeneratorEc = keyGen
+
+		secret, keypair, _, err := pace.keyAgreementGmEcDh(domainParams, mappedG)
+		if err == nil || secret != nil || keypair != nil {
+			t.Errorf("%s: keyAgreementGmEcDh = %x, %v, %v, want an error", name, secret, keypair, err)
+		}
+	}
+
+	// a mapped generator that is not on the curve is refused before anything is sent
+	var doc document.Document
+	pace := NewPace(iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: rApdu}), &doc, password.NewPasswordCan("123456"))
+	notOnCurve := &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}
+	if secret, _, _, err := pace.keyAgreementGmEcDh(domainParams, notOnCurve); err == nil || secret != nil {
+		t.Errorf("keyAgreementGmEcDh with a generator off the curve = %x, %v, want an error", secret, err)
+	}
+	if entries := pace.nfcSession.ApduLog().Entries; len(entries) != 0 {
+		t.Errorf("%d APDUs sent for a generator off the curve, want none", len(entries))
+	}
+}
+
+func TestDoGenericMappingECRejectsUnusablePoints(t *testing.T) {
+	ec := mustStandardisedDomainParams(t, 13).ec
+	s := utils.HexToBytes("3F00C4D39D153F2B2A214A078D899B22")
+	sG := mustScalarBaseMult(t, ec, s)
+
+	testCases := []struct {
+		name string
+		H    *cryptoutils.EcPoint
+	}{
+		// the mapped generator s*G + H would be the point at infinity
+		{"H is -s*G", negated(ec, sG)},
+		{"H not on the curve", &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}},
+		{"H at infinity", &cryptoutils.EcPoint{X: new(big.Int), Y: new(big.Int)}},
+		{"H missing", nil},
+	}
+	for _, tc := range testCases {
+		if mapped, err := doGenericMappingEC(s, tc.H, ec); mapped != nil || err == nil {
+			t.Errorf("%s: doGenericMappingEC = %v, %v, want an error", tc.name, mapped, err)
+		}
+	}
+
+	// H = s*G is not a special case: the mapped generator is 2*s*G
+	want, err := ec.ScalarMult(sG, []byte{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mapped, err := doGenericMappingEC(s, sG, ec); err != nil || !mapped.Equal(*want) {
+		t.Errorf("doGenericMappingEC with H = s*G: %v, %v, want %v", mapped, err, want)
+	}
+}
+
+func TestPaceCamEvidenceWithKeys(t *testing.T) {
+	ec := mustStandardisedDomainParams(t, 13).ec
+	valid := mustBasePoint(t, ec)
+	other := mustScalarBaseMult(t, ec, []byte{0x02})
+	invalid := &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}
+
+	evidence, err := (&paceCamEvidence{nonce: []byte{0x01}}).withKeys(ec, valid, other, valid)
+	if err != nil {
+		t.Fatalf("withKeys: %s", err)
+	}
+	if !bytes.Equal(evidence.chipMapPub, mustEncodePoint(t, ec, valid)) || !bytes.Equal(evidence.termKaPub, mustEncodePoint(t, ec, other)) ||
+		!bytes.Equal(evidence.chipKaPub, mustEncodePoint(t, ec, valid)) || !bytes.Equal(evidence.nonce, []byte{0x01}) {
+		t.Errorf("withKeys returned %+v", evidence)
+	}
+
+	testCases := []struct {
+		name                             string
+		chipMapPub, termKaPub, chipKaPub *cryptoutils.EcPoint
+		want                             string
+	}{
+		{"chip mapping key", invalid, valid, valid, "chip mapping public-key"},
+		{"terminal key", valid, invalid, valid, "terminal public-key"},
+		{"chip key", valid, valid, invalid, "chip public-key"},
+	}
+	for _, tc := range testCases {
+		evidence, err := (&paceCamEvidence{}).withKeys(ec, tc.chipMapPub, tc.termKaPub, tc.chipKaPub)
+		if evidence != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: withKeys = %v, %v, want an error naming the %s", tc.name, evidence, err, tc.want)
+		}
+	}
+}
+
+// A CA_IC of zero has no public key to compare with the chip's mapping key.
+func TestDoCamEcdhRejectsZeroCaIC(t *testing.T) {
+	var doc document.Document
+	nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{})
+	ksEnc := bytes.Repeat([]byte{0x11}, 32)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.AES, ksEnc, bytes.Repeat([]byte{0x22}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nfc.SetSecureMessaging(sm)
+	pace := NewPace(nfc, &doc, password.NewPasswordCan("123456"))
+
+	doc2, evidence := setupDeCamEvidence(t)
+	doc.Mf.CardSecurity = doc2.Mf.CardSecurity
+	domainParams := mustStandardisedDomainParams(t, evidence.ParameterId)
+	pubMapIC := mustDecodeX962EcPoint(t, domainParams.ec, evidence.ChipMapPub)
+
+	paceConfig, err := paceConfigGetByOID(oid.OidPaceEcdhCamAesCbcCmac256)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ecadIC := encryptCaIC(t, cryptoutils.AES, ksEnc, make([]byte, (domainParams.ec.OrderBits()+7)/8))
+	err = pace.doCamEcdh(paceConfig, domainParams, pubMapIC, ecadIC)
+	if err == nil || !strings.Contains(err.Error(), "PACE CAM verification failed") {
+		t.Fatalf("expected the CAM verification to fail, got %v", err)
+	}
+}
+
+// Private keys of zero in an evidence file have no public keys: nothing can be re-derived.
+func TestVerifyEvidenceRejectsZeroScalars(t *testing.T) {
+	doc, evidence := setupDeCamEvidence(t)
+
+	paceConfig, err := paceConfigGetByOID(evidence.PaceOid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ec := mustStandardisedDomainParams(t, evidence.ParameterId).ec
+	order := ec.Order().Bytes()
+
+	sharedSecret, err := ec.SharedSecret(evidence.TermKaPri, mustDecodeX962EcPoint(t, ec, evidence.ChipKaPub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ksEnc := cryptoutils.KDF(sharedSecret, cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)
+
+	for _, tc := range []struct {
+		name   string
+		want   string
+		modify func(*document.PaceCamEvidence)
+	}{
+		{"TermMapPri of zero", "TermMapPri:", func(e *document.PaceCamEvidence) { e.TermMapPri = make([]byte, len(e.TermMapPri)) }},
+		{"TermMapPri at the group order", "TermMapPri:", func(e *document.PaceCamEvidence) { e.TermMapPri = order }},
+		{"TermKaPri of zero", "TermKaPri:", func(e *document.PaceCamEvidence) { e.TermKaPri = make([]byte, len(e.TermKaPri)) }},
+		{"TermKaPri at the group order", "TermKaPri:", func(e *document.PaceCamEvidence) { e.TermKaPri = order }},
+		{"CA_IC of zero", "PACE CAM verification failed", func(e *document.PaceCamEvidence) {
+			e.EcadIC = encryptCaIC(t, paceConfig.cipher, ksEnc, make([]byte, len(order)))
+		}},
+		{"CA_IC at the group order", "PACE CAM verification failed", func(e *document.PaceCamEvidence) {
+			e.EcadIC = encryptCaIC(t, paceConfig.cipher, ksEnc, order)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := *evidence
+			tc.modify(&input)
+			result, err := VerifyEvidence(doc, &input)
+			if result != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected an error with %q and nil result, got result %v, err %v", tc.want, result, err)
+			}
+		})
 	}
 }

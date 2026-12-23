@@ -581,9 +581,34 @@ func TestSubjectPublicKeyInfoKeyTypeHandling(t *testing.T) {
 				t.Fatalf("EcPubKeyForCurve(P256) error = %v, expectErr %v", err, tt.expectEcPubKeyErr)
 			}
 
-			_, _, err = spki.EcCurveAndPubKey(true)
+			oldCurve, oldPubKey, err := spki.EcCurveAndPubKey(true)
 			if (err != nil) != tt.expectEcCurvePubErr {
 				t.Fatalf("EcCurveAndPubKey() error = %v, expectErr %v", err, tt.expectEcCurvePubErr)
+			}
+
+			// the functions that replace the deprecated ones above must agree with them
+			curve, err := spki.Curve()
+			if (err != nil) != tt.expectEcCurveErr {
+				t.Fatalf("Curve() error = %v, expectErr %v", err, tt.expectEcCurveErr)
+			}
+
+			_, err = spki.EcPubKeyOnCurve(cryptoutils.CurveFromElliptic(tt.ecCurve))
+			if (err != nil) != tt.expectEcPubKeyErr {
+				t.Fatalf("EcPubKeyOnCurve() error = %v, expectErr %v", err, tt.expectEcPubKeyErr)
+			}
+
+			keyCurve, pubKey, err := spki.EcPubKey(true)
+			if (err != nil) != tt.expectEcCurvePubErr {
+				t.Fatalf("EcPubKey() error = %v, expectErr %v", err, tt.expectEcCurvePubErr)
+			}
+			if err != nil {
+				return
+			}
+			if curve != keyCurve || keyCurve.Elliptic() != *oldCurve || keyCurve.Elliptic() != tt.ecCurve {
+				t.Errorf("Curve() = %v, EcPubKey() curve = %v, want the curve of EcCurveAndPubKey()", curve, keyCurve)
+			}
+			if !pubKey.Equal(*oldPubKey) {
+				t.Errorf("EcPubKey() = %v, EcCurveAndPubKey() = %v", pubKey, oldPubKey)
 			}
 		})
 	}

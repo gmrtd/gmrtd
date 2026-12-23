@@ -3,10 +3,10 @@ package cms
 import (
 	"crypto/elliptic"
 	"math/big"
+	"slices"
 	"testing"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
-	"github.com/gmrtd/gmrtd/internal/primecurve"
 )
 
 func TestGetCurveNameUnknown(t *testing.T) {
@@ -30,12 +30,16 @@ func TestGetCurveName(t *testing.T) {
 		{elliptic.P256(), "P-256"},
 		{elliptic.P384(), "P-384"},
 		{elliptic.P521(), "P-521"},
-		{primecurve.BrainpoolP192r1(), "BrainpoolP192r1"},
-		{primecurve.BrainpoolP224r1(), "BrainpoolP224r1"},
-		{primecurve.BrainpoolP256r1(), "BrainpoolP256r1"},
-		{primecurve.BrainpoolP320r1(), "BrainpoolP320r1"},
-		{primecurve.BrainpoolP384r1(), "BrainpoolP384r1"},
-		{primecurve.BrainpoolP512r1(), "BrainpoolP512r1"},
+		{cryptoutils.P192().Elliptic(), "P-192"},
+		{cryptoutils.BrainpoolP160r1().Elliptic(), "BrainpoolP160r1"},
+		{cryptoutils.BrainpoolP192r1().Elliptic(), "BrainpoolP192r1"},
+		{cryptoutils.BrainpoolP224r1().Elliptic(), "BrainpoolP224r1"},
+		{cryptoutils.BrainpoolP256r1().Elliptic(), "BrainpoolP256r1"},
+		{cryptoutils.BrainpoolP320r1().Elliptic(), "BrainpoolP320r1"},
+		{cryptoutils.BrainpoolP384r1().Elliptic(), "BrainpoolP384r1"},
+		{cryptoutils.BrainpoolP512r1().Elliptic(), "BrainpoolP512r1"},
+		// a curve that gmrtd does not support keeps the name it gives itself
+		{&elliptic.CurveParams{Name: "other", N: big.NewInt(999999999999)}, "other"},
 	}
 
 	for _, tc := range testCases {
@@ -97,43 +101,27 @@ func TestParseAndValidateEcdsaSignature(t *testing.T) {
 
 func TestGetAlternativeCurves(t *testing.T) {
 	testCases := []struct {
-		curve             elliptic.Curve
-		expectedCount     int
-		expectedBitLength int
+		curve    *cryptoutils.Curve
+		expected []*cryptoutils.Curve
 	}{
-		{cryptoutils.EllipticP192(), 1, 192},   // Should return BrainpoolP192r1
-		{primecurve.BrainpoolP192r1(), 1, 192}, // Should return P-192
-		{elliptic.P224(), 1, 224},              // Should return BrainpoolP224r1
-		{primecurve.BrainpoolP224r1(), 1, 224}, // Should return P-224
-		{elliptic.P256(), 1, 256},              // Should return BrainpoolP256r1
-		{primecurve.BrainpoolP256r1(), 1, 256}, // Should return P-256
-		{primecurve.BrainpoolP320r1(), 0, 320}, // No alternatives for 320-bit
-		{elliptic.P384(), 1, 384},              // Should return BrainpoolP384r1
-		{primecurve.BrainpoolP384r1(), 1, 384}, // Should return P-384
-		{primecurve.BrainpoolP512r1(), 0, 512}, // No alternatives for 512-bit
-		{elliptic.P521(), 0, 521},              // No alternatives for 521-bit
+		{cryptoutils.P192(), []*cryptoutils.Curve{cryptoutils.BrainpoolP192r1()}},
+		{cryptoutils.BrainpoolP192r1(), []*cryptoutils.Curve{cryptoutils.P192()}},
+		{cryptoutils.P224(), []*cryptoutils.Curve{cryptoutils.BrainpoolP224r1()}},
+		{cryptoutils.BrainpoolP224r1(), []*cryptoutils.Curve{cryptoutils.P224()}},
+		{cryptoutils.P256(), []*cryptoutils.Curve{cryptoutils.BrainpoolP256r1()}},
+		{cryptoutils.BrainpoolP256r1(), []*cryptoutils.Curve{cryptoutils.P256()}},
+		{cryptoutils.P384(), []*cryptoutils.Curve{cryptoutils.BrainpoolP384r1()}},
+		{cryptoutils.BrainpoolP384r1(), []*cryptoutils.Curve{cryptoutils.P384()}},
+		// no other curve has keys of these sizes
+		{cryptoutils.BrainpoolP160r1(), nil},
+		{cryptoutils.BrainpoolP320r1(), nil},
+		{cryptoutils.BrainpoolP512r1(), nil},
+		{cryptoutils.P521(), nil},
 	}
 
 	for _, tc := range testCases {
-		alternatives := getAlternativeCurves(tc.curve)
-		if len(alternatives) != tc.expectedCount {
-			t.Errorf("getAlternativeCurves for %s: expected %d alternatives, got %d",
-				GetCurveName(tc.curve), tc.expectedCount, len(alternatives))
-		}
-
-		// Verify all alternatives have the same bit length
-		for _, alt := range alternatives {
-			if alt.Params().N.BitLen() != tc.expectedBitLength {
-				t.Errorf("getAlternativeCurves returned curve with wrong bit length: expected %d, got %d",
-					tc.expectedBitLength, alt.Params().N.BitLen())
-			}
-		}
-
-		// Verify the original curve is not in alternatives
-		for _, alt := range alternatives {
-			if alt.Params().N.Cmp(tc.curve.Params().N) == 0 {
-				t.Errorf("getAlternativeCurves should not include the original curve")
-			}
+		if alternatives := getAlternativeCurves(tc.curve); !slices.Equal(alternatives, tc.expected) {
+			t.Errorf("getAlternativeCurves for %s: expected %v, got %v", tc.curve, tc.expected, alternatives)
 		}
 	}
 }
@@ -146,10 +134,10 @@ func TestLTUPassportScenario(t *testing.T) {
 	r.SetString("f455246ca17c5e781747863ebcc3de01f9f309de065675b53f13859e", 16)
 
 	// BrainpoolP224r1 order (from documentation)
-	brainpoolOrder := primecurve.BrainpoolP224r1().Params().N
+	brainpoolOrder := cryptoutils.BrainpoolP224r1().Order()
 
 	// P-224 order
-	p224Order := elliptic.P224().Params().N
+	p224Order := cryptoutils.P224().Order()
 
 	// Verify R exceeds BrainpoolP224r1 order
 	if r.Cmp(brainpoolOrder) < 0 {
@@ -171,7 +159,7 @@ func TestLTUPassportScenario(t *testing.T) {
 func TestSignatureRangeCheck(t *testing.T) {
 	testCases := []struct {
 		name      string
-		curve     elliptic.Curve
+		curve     *cryptoutils.Curve
 		r         string // hex string
 		s         string // hex string
 		rExpected bool   // true if R should be in range
@@ -179,7 +167,7 @@ func TestSignatureRangeCheck(t *testing.T) {
 	}{
 		{
 			name:      "Valid signature for P-224",
-			curve:     elliptic.P224(),
+			curve:     cryptoutils.P224(),
 			r:         "3ade5c0624a5677ed7b6450d9420bbe028d499c23be9ef9d8b8a8a04",
 			s:         "617d6af141efd0c800c9ba3382c2faf758540a5dd98d1756a1dad981",
 			rExpected: true,
@@ -187,7 +175,7 @@ func TestSignatureRangeCheck(t *testing.T) {
 		},
 		{
 			name:      "LTU passport R value with BrainpoolP224r1",
-			curve:     primecurve.BrainpoolP224r1(),
+			curve:     cryptoutils.BrainpoolP224r1(),
 			r:         "f455246ca17c5e781747863ebcc3de01f9f309de065675b53f13859e",
 			s:         "8e1538e9a81410afa667ce45c5807ab26f78914117a6d421872e311d",
 			rExpected: false, // R exceeds BrainpoolP224r1 order
@@ -195,7 +183,7 @@ func TestSignatureRangeCheck(t *testing.T) {
 		},
 		{
 			name:      "LTU passport R value with P-224",
-			curve:     elliptic.P224(),
+			curve:     cryptoutils.P224(),
 			r:         "f455246ca17c5e781747863ebcc3de01f9f309de065675b53f13859e",
 			s:         "8e1538e9a81410afa667ce45c5807ab26f78914117a6d421872e311d",
 			rExpected: true, // R is valid for P-224
@@ -210,18 +198,16 @@ func TestSignatureRangeCheck(t *testing.T) {
 			s := new(big.Int)
 			s.SetString(tc.s, 16)
 
-			curveOrder := tc.curve.Params().N
+			check := evaluateECDSASignatureRange(tc.curve, r, s)
 
-			rInRange := r.Cmp(curveOrder) < 0 && r.Sign() > 0
-			sInRange := s.Cmp(curveOrder) < 0 && s.Sign() > 0
-
-			if rInRange != tc.rExpected {
-				t.Errorf("R range check failed for %s: expected %v, got %v",
-					GetCurveName(tc.curve), tc.rExpected, rInRange)
+			if check.rOutOfRange == tc.rExpected {
+				t.Errorf("R range check failed for %s: expected in range %v", tc.curve, tc.rExpected)
 			}
-			if sInRange != tc.sExpected {
-				t.Errorf("S range check failed for %s: expected %v, got %v",
-					GetCurveName(tc.curve), tc.sExpected, sInRange)
+			if check.sOutOfRange == tc.sExpected {
+				t.Errorf("S range check failed for %s: expected in range %v", tc.curve, tc.sExpected)
+			}
+			if check.curveName != tc.curve.Name() || check.orderBits != tc.curve.OrderBits() || check.curveOrder.Cmp(tc.curve.Order()) != 0 {
+				t.Errorf("range check describes another curve than %s: %+v", tc.curve, check)
 			}
 		})
 	}

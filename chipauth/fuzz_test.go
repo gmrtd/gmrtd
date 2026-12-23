@@ -1,7 +1,6 @@
 package chipauth
 
 import (
-	"crypto/elliptic"
 	"math/big"
 	"testing"
 
@@ -50,12 +49,12 @@ func FuzzVerifyEvidence(f *testing.F) {
 	})
 }
 
-// fuzzCaKeyGen stands in for cryptoutils.KeyGeneratorEc with a fixed private key, deriving the
-// public key on whichever curve DG14 selects, as the real generator would.
-func fuzzCaKeyGen(ec elliptic.Curve) cryptoutils.EcKeypair {
-	pri := new(big.Int).Mod(new(big.Int).SetBytes(fuzzCaTermPri), ec.Params().N).Bytes()
-	x, y := ec.ScalarBaseMult(pri)
-	return cryptoutils.EcKeypair{Pri: pri, Pub: &cryptoutils.EcPoint{X: x, Y: y}}
+// fuzzCaKeyGen stands in for Curve.GenerateKey with a fixed private key, deriving the public
+// key on whichever curve DG14 selects, as the real generator would.
+func fuzzCaKeyGen(ec *cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+	pri := new(big.Int).Mod(new(big.Int).SetBytes(fuzzCaTermPri), ec.Order()).Bytes()
+	pub, err := ec.ScalarBaseMult(pri)
+	return cryptoutils.EcKeypair{Pri: pri, Pub: pub}, err
 }
 
 // FuzzDoChipAuth fuzzes a live Chip Authentication session: the chip-supplied DG14 (which selects

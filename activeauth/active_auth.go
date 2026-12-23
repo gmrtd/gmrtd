@@ -4,7 +4,6 @@ package activeauth
 import (
 	"bytes"
 	"crypto"
-	"crypto/ecdsa"
 	"encoding/asn1"
 	"fmt"
 	"log/slog"
@@ -312,15 +311,9 @@ use ASN.1/DER encoded signatures (X9.62 standard). This implementation tries pla
 back to DER if plain fails and the signature starts with 0x30 (SEQUENCE tag).
 */
 func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, intAuthRspBytes, rndIfd []byte) error {
-	curve, ecPoint, err := subPubKeyInfo.EcCurveAndPubKey(true)
+	curve, pub, err := subPubKeyInfo.EcPubKey(true)
 	if err != nil {
 		return fmt.Errorf("(ValidateActiveAuthSignature) EcCurveAndPubKey error: %w", err)
-	}
-
-	pub := &ecdsa.PublicKey{
-		Curve: *curve,
-		X:     ecPoint.X,
-		Y:     ecPoint.Y,
 	}
 
 	// Parse the signature once in each supported encoding. ICAO 9303
@@ -339,16 +332,16 @@ func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, intAuthRs
 	// (curve-matched default first). This lets cards that sign with a
 	// hash shorter than the curve (e.g. a P-384 key signed with SHA-256,
 	// as the Portuguese Cartão de Cidadão does) verify.
-	candidateHashes := cryptoutils.CandidateAaHashes(pub)
+	candidateHashes := cryptoutils.CandidateAaHashesForCurve(curve)
 
 	for _, alg := range candidateHashes {
 		hash := cryptoutils.CryptoHash(alg, rndIfd)
 
-		if plainErr == nil && ecdsa.Verify(pub, hash, plainSig.R, plainSig.S) {
+		if plainErr == nil && curve.VerifyECDSA(pub, hash, plainSig.R, plainSig.S) {
 			slog.Debug("ValidateActiveAuthSignature", "format", "plain r||s", "hashAlg", alg.String())
 			return nil
 		}
-		if derSig != nil && ecdsa.Verify(pub, hash, derSig.R, derSig.S) {
+		if derSig != nil && curve.VerifyECDSA(pub, hash, derSig.R, derSig.S) {
 			slog.Debug("ValidateActiveAuthSignature", "format", "DER/ASN.1", "hashAlg", alg.String())
 			return nil
 		}

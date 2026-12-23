@@ -4,8 +4,6 @@ import (
 	"errors"
 	"math"
 	"testing"
-
-	"github.com/gmrtd/gmrtd/cryptoutils"
 )
 
 func TestStandardisedDomainParams(t *testing.T) {
@@ -71,12 +69,15 @@ func TestStandardisedDomainParams(t *testing.T) {
 			t.Errorf("Should be ECDH")
 		}
 
-		if domainParams.ec.Params().BitSize != tc.bitSize {
-			t.Errorf("Incorrect BitSize (ParamId:%d, Exp:%d, Act%d:)", tc.paramId, tc.bitSize, domainParams.ec.Params().BitSize)
+		if domainParams.ec.Prime().BitLen() != tc.bitSize {
+			t.Errorf("Incorrect BitSize (ParamId:%d, Exp:%d, Act%d:)", tc.paramId, tc.bitSize, domainParams.ec.Prime().BitLen())
 		}
 
 		// verify that we can generate a keypair
-		var ecKeypair cryptoutils.EcKeypair = cryptoutils.KeyGeneratorEc(domainParams.ec)
+		ecKeypair, err := domainParams.ec.GenerateKey()
+		if err != nil {
+			t.Fatalf("GenerateKey error: %s", err)
+		}
 
 		/*
 		* sanity check that the public key doesn't exceed the bit-size

@@ -2,8 +2,6 @@ package cms
 
 import (
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"encoding/asn1"
 	"errors"
@@ -324,7 +322,7 @@ func TestVerifyECDSASignatureDecodePublicKeyError(t *testing.T) {
 
 	wantErr := errors.New("decode public key failed")
 
-	decodeECDSAPublicKeyFn = func(pubKeyInfo []byte) (*ecdsa.PublicKey, error) {
+	decodeECDSAPublicKeyFn = func(pubKeyInfo []byte) (*ecPublicKey, error) {
 		return nil, wantErr
 	}
 
@@ -343,11 +341,10 @@ func TestVerifyECDSASignatureParseSignatureError(t *testing.T) {
 		decodeECDSAPublicKeyFn = origDecode
 	}()
 
-	decodeECDSAPublicKeyFn = func(pubKeyInfo []byte) (*ecdsa.PublicKey, error) {
-		return &ecdsa.PublicKey{
-			Curve: elliptic.P256(),
-			X:     big.NewInt(1),
-			Y:     big.NewInt(1),
+	decodeECDSAPublicKeyFn = func(pubKeyInfo []byte) (*ecPublicKey, error) {
+		return &ecPublicKey{
+			curve: cryptoutils.P256(),
+			point: &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)},
 		}, nil
 	}
 

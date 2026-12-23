@@ -1,6 +1,8 @@
 package pace
 
 import (
+	"math/big"
+	"strings"
 	"testing"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
@@ -94,5 +96,25 @@ func TestComputeAuthTokenATErr(t *testing.T) {
 
 	if err == nil {
 		t.Errorf("Expected error")
+	}
+}
+
+func TestComputeAuthTokensRejectsInvalidKeys(t *testing.T) {
+	paceConfig, err := paceConfigGetByOID(oid.OidPaceEcdhGmAesCbcCmac128)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ec := mustStandardisedDomainParams(t, 13).ec
+	valid := mustBasePoint(t, ec)
+	invalid := &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}
+
+	if _, _, err := paceConfig.computeAuthTokens(make([]byte, 16), ec, valid, valid); err != nil {
+		t.Fatalf("computeAuthTokens with valid keys: %s", err)
+	}
+	if _, _, err := paceConfig.computeAuthTokens(make([]byte, 16), ec, invalid, valid); err == nil || !strings.Contains(err.Error(), "terminal public-key") {
+		t.Errorf("computeAuthTokens with an invalid terminal key: %v", err)
+	}
+	if _, _, err := paceConfig.computeAuthTokens(make([]byte, 16), ec, valid, invalid); err == nil || !strings.Contains(err.Error(), "chip public-key") {
+		t.Errorf("computeAuthTokens with an invalid chip key: %v", err)
 	}
 }

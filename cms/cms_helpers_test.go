@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"crypto/elliptic"
 	"encoding/asn1"
 	"errors"
 	"fmt"
@@ -418,6 +419,59 @@ func TestECSpecifiedDomainEcCurveUnsupportedPrime(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unsupported CA EC") {
 		t.Errorf("unexpected error text: %v", err)
+	}
+}
+
+// lookupOf is a CurveLookup with no named curves and the given curves for explicit parameters.
+type lookupOf []elliptic.Curve
+
+func (l lookupOf) GetNamedCurves() []EcNamedCurve    { return nil }
+func (l lookupOf) GetLookupCurves() []elliptic.Curve { return l }
+
+// A CurveLookup hands over curves of crypto/elliptic. Only those that are one of the curves
+// gmrtd implements can be used: it no longer computes on a curve through crypto/elliptic.
+func TestECSpecifiedDomainStandardCurveLookup(t *testing.T) {
+	t.Parallel()
+
+	p256 := *elliptic.P256().Params()
+	p256Copy := &p256
+	p256Prime := p256.P.Bytes()
+
+	// a curve over the prime of P-256 that is not P-256
+	otherParams := p256
+	otherParams.B = big.NewInt(7)
+
+	testCases := []struct {
+		name   string
+		lookup lookupOf
+		prime  []byte
+		want   *cryptoutils.Curve
+	}{
+		{"the standard library's curve", lookupOf{elliptic.P256()}, p256Prime, cryptoutils.P256()},
+		{"another implementation of the curve", lookupOf{p256Copy}, p256Prime, cryptoutils.P256()},
+		{"prime with a leading zero byte", lookupOf{elliptic.P256()}, append([]byte{0}, p256Prime...), cryptoutils.P256()},
+		{"found after other curves", lookupOf{elliptic.P384(), &otherParams, elliptic.P256()}, p256Prime, cryptoutils.P256()},
+		{"gmrtd's own curve", lookupOf{cryptoutils.BrainpoolP256r1().Elliptic()}, cryptoutils.BrainpoolP256r1().Prime().Bytes(), cryptoutils.BrainpoolP256r1()},
+		{"curve that gmrtd does not implement", lookupOf{&otherParams}, p256Prime, nil},
+		{"nil curve", lookupOf{nil}, p256Prime, nil},
+		{"curve missing from the lookup", lookupOf{elliptic.P384()}, p256Prime, nil},
+		{"empty lookup", lookupOf{}, p256Prime, nil},
+	}
+
+	for _, tc := range testCases {
+		specDomain := ECSpecifiedDomain{FieldId: cryptoutils.ECField{Parameters: asn1.RawValue{Bytes: tc.prime}}}
+		config := &CMSConfig{CurveLookup: tc.lookup, Parser: &DefaultAsn1Parser{}, Hasher: &DefaultCryptoHasher{}}
+
+		curve, err := specDomain.StandardCurve(config)
+		if curve != tc.want || (err == nil) != (tc.want != nil) {
+			t.Errorf("%s: StandardCurve = %v, %v, want %v", tc.name, curve, err, tc.want)
+		}
+
+		// the deprecated form returns the same curve
+		oldCurve, oldErr := specDomain.EcCurve(config)
+		if (oldErr == nil) != (err == nil) || (err == nil && *oldCurve != curve.Elliptic()) {
+			t.Errorf("%s: EcCurve = %v, %v, want the curve of StandardCurve", tc.name, oldCurve, oldErr)
+		}
 	}
 }
 
