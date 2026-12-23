@@ -89,6 +89,7 @@ Low-level → high-level:
 | `document` | LDS data structures: EF.COM/EF.SOD/CardAccess/CardSecurity/EF.DIR, DG1–DG16, CBOR (de)serialisation |
 | `passiveauth`, `verifier` | SOD-based passive authentication; offline verification from a serialised document |
 | `cryptoutils` | Crypto primitives shared across the above |
+| `internal/primecurve` | The Brainpool (RFC 5639) and NIST P-192 elliptic curves, which the standard library lacks |
 | `htmlreport` | Renders the HTML report used by the demo apps |
 | `reader` | Orchestrates a full read over a transceiver (PC/SC, mobile, etc.) |
 | `mobile` | `gomobile`-bound facade for iOS/Android |

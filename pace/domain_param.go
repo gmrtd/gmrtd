@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
-	"github.com/osanderson/brainpool"
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 )
 
 // DomainParams holds the standardised PACE domain parameters selected by a PACEInfo
@@ -60,7 +60,7 @@ func standardisedDomainParams(paramId int) (*DomainParams, error) {
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P192r1()}, nil
+			ec:     primecurve.BrainpoolP192r1()}, nil
 	case 10:
 		// NIST P-224 (secp224r1)
 		return &DomainParams{
@@ -72,7 +72,7 @@ func standardisedDomainParams(paramId int) (*DomainParams, error) {
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P224r1()}, nil
+			ec:     primecurve.BrainpoolP224r1()}, nil
 	case 12:
 		// NIST P-256 (secp256r1)
 		return &DomainParams{
@@ -84,13 +84,13 @@ func standardisedDomainParams(paramId int) (*DomainParams, error) {
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P256r1()}, nil
+			ec:     primecurve.BrainpoolP256r1()}, nil
 	case 14:
 		// Brainpool P320r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P320r1()}, nil
+			ec:     primecurve.BrainpoolP320r1()}, nil
 	case 15:
 		// NIST P-384 (secp384r1)
 		return &DomainParams{
@@ -102,13 +102,13 @@ func standardisedDomainParams(paramId int) (*DomainParams, error) {
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P384r1()}, nil
+			ec:     primecurve.BrainpoolP384r1()}, nil
 	case 17:
 		// Brainpool P512r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     brainpool.P512r1()}, nil
+			ec:     primecurve.BrainpoolP512r1()}, nil
 	case 18:
 		// NIST P-521 (secp521r1)
 		return &DomainParams{

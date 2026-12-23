@@ -22,6 +22,7 @@ import (
 	"math/big"
 	"slices"
 
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/utils"
 )
@@ -448,17 +449,8 @@ func CandidateAaHashes(pub *ecdsa.PublicKey) []crypto.Hash {
 	return candidates
 }
 
-// support for P192 (secp-192r1) which is required by some countries but not supported by the go libraries
+// EllipticP192 returns the curve NIST P-192 (secp192r1), which some documents use and the
+// standard library does not provide. Every call returns the same curve.
 func EllipticP192() elliptic.Curve {
-	var curveParams *elliptic.CurveParams = &elliptic.CurveParams{
-		Name:    "P-192",
-		BitSize: 192,
-		P:       new(big.Int).SetBytes(utils.HexToBytes("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFF")),
-		N:       new(big.Int).SetBytes(utils.HexToBytes("FFFFFFFFFFFFFFFFFFFFFFFF99DEF836146BC9B1B4D22831")),
-		B:       new(big.Int).SetBytes(utils.HexToBytes("64210519E59C80E70FA7E9AB72243049FEB8DEECC146B9B1")),
-		Gx:      new(big.Int).SetBytes(utils.HexToBytes("188DA80EB03090F67CBF20EB43A18800F4FF0AFD82FF1012")),
-		Gy:      new(big.Int).SetBytes(utils.HexToBytes("07192B95FFC8DA78631011ED6B24CDD573F977A11E794811")),
-	}
-
-	return curveParams
+	return primecurve.P192()
 }

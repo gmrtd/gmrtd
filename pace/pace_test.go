@@ -13,12 +13,12 @@ import (
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
 	"github.com/gmrtd/gmrtd/document"
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/password"
 	"github.com/gmrtd/gmrtd/tlv"
 	"github.com/gmrtd/gmrtd/utils"
-	"github.com/osanderson/brainpool"
 )
 
 func mustDecodeX962EcPoint(t *testing.T, ec elliptic.Curve, data []byte) *cryptoutils.EcPoint {
@@ -208,13 +208,13 @@ func TestSelectPaceConfig(t *testing.T) {
 			cardAccessBytes: utils.HexToBytes("31283012060a04007f000702020402040201020201103012060a04007f00070202040604020102020110"),
 			expOid:          oid.OidPaceEcdhCamAesCbcCmac256,
 			expIsEcdh:       true,
-			expEc:           brainpool.P384r1(),
+			expEc:           primecurve.BrainpoolP384r1(),
 		},
 		{
 			cardAccessBytes: utils.HexToBytes("31283012060a04007f000702020406040201020201103012060a04007f00070202040204020102020110"),
 			expOid:          oid.OidPaceEcdhCamAesCbcCmac256,
 			expIsEcdh:       true,
-			expEc:           brainpool.P384r1(),
+			expEc:           primecurve.BrainpoolP384r1(),
 		},
 	}
 	for _, tc := range testCases {

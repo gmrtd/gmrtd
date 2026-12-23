@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
-	"github.com/osanderson/brainpool"
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 )
 
 func TestGetCurveNameUnknown(t *testing.T) {
@@ -30,12 +30,12 @@ func TestGetCurveName(t *testing.T) {
 		{elliptic.P256(), "P-256"},
 		{elliptic.P384(), "P-384"},
 		{elliptic.P521(), "P-521"},
-		{brainpool.P192r1(), "BrainpoolP192r1"},
-		{brainpool.P224r1(), "BrainpoolP224r1"},
-		{brainpool.P256r1(), "BrainpoolP256r1"},
-		{brainpool.P320r1(), "BrainpoolP320r1"},
-		{brainpool.P384r1(), "BrainpoolP384r1"},
-		{brainpool.P512r1(), "BrainpoolP512r1"},
+		{primecurve.BrainpoolP192r1(), "BrainpoolP192r1"},
+		{primecurve.BrainpoolP224r1(), "BrainpoolP224r1"},
+		{primecurve.BrainpoolP256r1(), "BrainpoolP256r1"},
+		{primecurve.BrainpoolP320r1(), "BrainpoolP320r1"},
+		{primecurve.BrainpoolP384r1(), "BrainpoolP384r1"},
+		{primecurve.BrainpoolP512r1(), "BrainpoolP512r1"},
 	}
 
 	for _, tc := range testCases {
@@ -101,17 +101,17 @@ func TestGetAlternativeCurves(t *testing.T) {
 		expectedCount     int
 		expectedBitLength int
 	}{
-		{cryptoutils.EllipticP192(), 1, 192}, // Should return BrainpoolP192r1
-		{brainpool.P192r1(), 1, 192},         // Should return P-192
-		{elliptic.P224(), 1, 224},            // Should return BrainpoolP224r1
-		{brainpool.P224r1(), 1, 224},         // Should return P-224
-		{elliptic.P256(), 1, 256},            // Should return BrainpoolP256r1
-		{brainpool.P256r1(), 1, 256},         // Should return P-256
-		{brainpool.P320r1(), 0, 320},         // No alternatives for 320-bit
-		{elliptic.P384(), 1, 384},            // Should return BrainpoolP384r1
-		{brainpool.P384r1(), 1, 384},         // Should return P-384
-		{brainpool.P512r1(), 0, 512},         // No alternatives for 512-bit
-		{elliptic.P521(), 0, 521},            // No alternatives for 521-bit
+		{cryptoutils.EllipticP192(), 1, 192},   // Should return BrainpoolP192r1
+		{primecurve.BrainpoolP192r1(), 1, 192}, // Should return P-192
+		{elliptic.P224(), 1, 224},              // Should return BrainpoolP224r1
+		{primecurve.BrainpoolP224r1(), 1, 224}, // Should return P-224
+		{elliptic.P256(), 1, 256},              // Should return BrainpoolP256r1
+		{primecurve.BrainpoolP256r1(), 1, 256}, // Should return P-256
+		{primecurve.BrainpoolP320r1(), 0, 320}, // No alternatives for 320-bit
+		{elliptic.P384(), 1, 384},              // Should return BrainpoolP384r1
+		{primecurve.BrainpoolP384r1(), 1, 384}, // Should return P-384
+		{primecurve.BrainpoolP512r1(), 0, 512}, // No alternatives for 512-bit
+		{elliptic.P521(), 0, 521},              // No alternatives for 521-bit
 	}
 
 	for _, tc := range testCases {
@@ -146,7 +146,7 @@ func TestLTUPassportScenario(t *testing.T) {
 	r.SetString("f455246ca17c5e781747863ebcc3de01f9f309de065675b53f13859e", 16)
 
 	// BrainpoolP224r1 order (from documentation)
-	brainpoolOrder := brainpool.P224r1().Params().N
+	brainpoolOrder := primecurve.BrainpoolP224r1().Params().N
 
 	// P-224 order
 	p224Order := elliptic.P224().Params().N
@@ -187,7 +187,7 @@ func TestSignatureRangeCheck(t *testing.T) {
 		},
 		{
 			name:      "LTU passport R value with BrainpoolP224r1",
-			curve:     brainpool.P224r1(),
+			curve:     primecurve.BrainpoolP224r1(),
 			r:         "f455246ca17c5e781747863ebcc3de01f9f309de065675b53f13859e",
 			s:         "8e1538e9a81410afa667ce45c5807ab26f78914117a6d421872e311d",
 			rExpected: false, // R exceeds BrainpoolP224r1 order

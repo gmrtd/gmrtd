@@ -33,10 +33,10 @@ import (
 	"unicode/utf16"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/tlv"
 	"github.com/gmrtd/gmrtd/utils"
-	"github.com/osanderson/brainpool"
 )
 
 // Interfaces for testability
@@ -104,12 +104,12 @@ func (d DefaultCurveLookup) GetNamedCurves() []EcNamedCurve {
 		{oid: oid.OidPrime256v1, curve: elliptic.P256()},
 		{oid: oid.OidSecp384r1, curve: elliptic.P384()},
 		{oid: oid.OidSecp521r1, curve: elliptic.P521()},
-		{oid: oid.OidBrainpoolP192r1, curve: brainpool.P192r1()},
-		{oid: oid.OidBrainpoolP224r1, curve: brainpool.P224r1()},
-		{oid: oid.OidBrainpoolP256r1, curve: brainpool.P256r1()},
-		{oid: oid.OidBrainpoolP320r1, curve: brainpool.P320r1()},
-		{oid: oid.OidBrainpoolP384r1, curve: brainpool.P384r1()},
-		{oid: oid.OidBrainpoolP512r1, curve: brainpool.P512r1()},
+		{oid: oid.OidBrainpoolP192r1, curve: primecurve.BrainpoolP192r1()},
+		{oid: oid.OidBrainpoolP224r1, curve: primecurve.BrainpoolP224r1()},
+		{oid: oid.OidBrainpoolP256r1, curve: primecurve.BrainpoolP256r1()},
+		{oid: oid.OidBrainpoolP320r1, curve: primecurve.BrainpoolP320r1()},
+		{oid: oid.OidBrainpoolP384r1, curve: primecurve.BrainpoolP384r1()},
+		{oid: oid.OidBrainpoolP512r1, curve: primecurve.BrainpoolP512r1()},
 	}
 }
 
@@ -122,13 +122,13 @@ func (d DefaultCurveLookup) GetLookupCurves() []elliptic.Curve {
 		elliptic.P256(),
 		elliptic.P384(),
 		elliptic.P521(),
-		brainpool.P160r1(),
-		brainpool.P192r1(),
-		brainpool.P224r1(),
-		brainpool.P256r1(),
-		brainpool.P320r1(),
-		brainpool.P384r1(),
-		brainpool.P512r1(),
+		primecurve.BrainpoolP160r1(),
+		primecurve.BrainpoolP192r1(),
+		primecurve.BrainpoolP224r1(),
+		primecurve.BrainpoolP256r1(),
+		primecurve.BrainpoolP320r1(),
+		primecurve.BrainpoolP384r1(),
+		primecurve.BrainpoolP512r1(),
 	}
 }
 

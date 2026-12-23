@@ -9,9 +9,9 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/utils"
-	"github.com/osanderson/brainpool"
 )
 
 // An LTU passport (#130, #220) has signature values that exceed the order of its declared
@@ -219,7 +219,7 @@ func TestVerifySignatureOutOfRangeTriesOnlyKeyCurve(t *testing.T) {
 		curveOid asn1.ObjectIdentifier
 	}{
 		{name: "P-224", curve: elliptic.P224(), curveOid: oid.OidSecp224r1},
-		{name: "brainpoolP192r1", curve: brainpool.P192r1(), curveOid: oid.OidBrainpoolP192r1},
+		{name: "brainpoolP192r1", curve: primecurve.BrainpoolP192r1(), curveOid: oid.OidBrainpoolP192r1},
 	}
 
 	for _, tc := range testCases {
