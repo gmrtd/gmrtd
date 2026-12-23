@@ -62,7 +62,7 @@ func ParseName(name string) (*MrzName, error) {
 }
 
 // min/maxLength can be -1
-func encodeValue(value string, minLength int, maxLength int) string {
+func encodeValue(value string, minLength, maxLength int) string {
 	// sanity check that maxLength >= minLength (where specified)
 	if minLength != -1 && maxLength != -1 && maxLength < minLength {
 		panic(fmt.Sprintf("[encodeValue] Incorrect min/max values (min:%d, max:%d)", minLength, maxLength))

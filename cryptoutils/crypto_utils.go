@@ -178,7 +178,7 @@ func tdesKey(key []byte) ([]byte, error) {
 // CryptCBC encrypts (encrypt=true) or decrypts data with blockCipher in CBC mode using iv.
 // No padding is applied or removed. It returns a new slice, or an error if len(iv) is not
 // the block size or len(data) is not a multiple of it.
-func CryptCBC(blockCipher cipher.Block, iv []byte, data []byte, encrypt bool) ([]byte, error) {
+func CryptCBC(blockCipher cipher.Block, iv, data []byte, encrypt bool) ([]byte, error) {
 	// check that the IV length matches the block-size
 	if len(iv) != blockCipher.BlockSize() {
 		return nil, fmt.Errorf("[CryptCBC] IV length must match block-size (Act:%d, Exp:%d)", len(iv), blockCipher.BlockSize())

@@ -215,7 +215,7 @@ type ReaderState struct {
 
 // NewReaderState returns the initial state for reading a document with the given ATR, ATS
 // and password.
-func NewReaderState(atr []byte, ats []byte, password *password.Password) *ReaderState {
+func NewReaderState(atr, ats []byte, password *password.Password) *ReaderState {
 	var out ReaderState
 
 	out.atr = bytes.Clone(atr)
@@ -239,7 +239,7 @@ func NewReaderState(atr []byte, ats []byte, password *password.Password) *Reader
 // failure, e.g. for diagnostics or to show why RequireAuthenticDocument rejected a document
 // (ErrDocumentNotAuthentic). A document from a read that failed part way is incomplete and
 // may not have been through Passive Authentication: never treat it as a successful read.
-func (reader *Reader) ReadDocument(password *password.Password, atr []byte, ats []byte) (docEx *document.DocumentEx, apduLog *iso7816.ApduLog, err error) {
+func (reader *Reader) ReadDocument(password *password.Password, atr, ats []byte) (docEx *document.DocumentEx, apduLog *iso7816.ApduLog, err error) {
 	// Locked for the whole call: Reader is single-use/single-session, and this
 	// also serialises accidental concurrent calls on a shared instance instead
 	// of racing on skipPace/skipImages/aaChallenge and corrupting the heap.

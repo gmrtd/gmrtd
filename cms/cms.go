@@ -1394,7 +1394,7 @@ func (cert *Certificate) VerifyWithConfig(config *CMSConfig, trustedCerts CertPo
 // pathLen, keyUsage, EKU), within its validity period, and the actual signer of cert.
 // Rejection is logged at Warn when it indicates likely cert misconfiguration, or at
 // Debug for benign non-matches (e.g. trying alternate candidates from cross-signing).
-func verifyParentCandidate(config *CMSConfig, cert *Certificate, parent *Certificate, idx int, verifier signatureVerifier, certDigest []byte) error {
+func verifyParentCandidate(config *CMSConfig, cert, parent *Certificate, idx int, verifier signatureVerifier, certDigest []byte) error {
 	// reject parent with unrecognized critical extensions
 	if unrecognized := parent.TbsCertificate.Extensions.UnrecognizedCriticalExtensions(); len(unrecognized) > 0 {
 		slog.Warn("Certificate.Verify - skipping parent cert with unrecognized critical extension", "idx", idx, "oid", unrecognized[0].ObjectId)

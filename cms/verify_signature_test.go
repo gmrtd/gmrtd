@@ -453,7 +453,7 @@ func TestVerifyRSAPKCS1SignatureCryptoHashOidToAlgErrorDoesNotCallVerifier(t *te
 		return 0, wantErr
 	}
 
-	rsaVerifyPKCS1v15Fn = func(pub *rsa.PublicKey, hash crypto.Hash, digest []byte, sig []byte) error {
+	rsaVerifyPKCS1v15Fn = func(pub *rsa.PublicKey, hash crypto.Hash, digest, sig []byte) error {
 		t.Fatal("rsaVerifyPKCS1v15Fn should not be called when hash OID conversion fails")
 		return nil
 	}
@@ -551,7 +551,7 @@ func TestVerifyRSAPSSSignatureCryptoHashOidToAlgErrorDoesNotCallVerifier(t *test
 		return 0, wantErr
 	}
 
-	rsaVerifyPSSFn = func(pub *rsa.PublicKey, hash crypto.Hash, digest []byte, sig []byte, opts *rsa.PSSOptions) error {
+	rsaVerifyPSSFn = func(pub *rsa.PublicKey, hash crypto.Hash, digest, sig []byte, opts *rsa.PSSOptions) error {
 		t.Fatal("rsaVerifyPSSFn should not be called when hash OID conversion fails")
 		return nil
 	}

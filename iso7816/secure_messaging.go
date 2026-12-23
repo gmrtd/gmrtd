@@ -90,7 +90,7 @@ func (sm SecureMessaging) SSC() []byte {
 // NewSecureMessaging returns secure messaging for alg with the encryption key ksEnc and MAC
 // key ksMac, and an all-zero SSC the length of the cipher's block. It returns an error if
 // either key is invalid for alg.
-func NewSecureMessaging(alg cryptoutils.BlockCipherAlg, ksEnc []byte, ksMac []byte) (sm *SecureMessaging, err error) {
+func NewSecureMessaging(alg cryptoutils.BlockCipherAlg, ksEnc, ksMac []byte) (sm *SecureMessaging, err error) {
 	sm = new(SecureMessaging)
 
 	sm.alg = alg

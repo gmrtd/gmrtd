@@ -77,7 +77,6 @@ func TestProcessISO39794p5MandFields(t *testing.T) {
 var mandFields39794_invalidImage []byte
 
 func TestProcessISO39794p5MandFieldsInvalidImage(t *testing.T) {
-	// TODO
 	_, err := ProcessISO39794p5(mandFields39794_invalidImage)
 	if err == nil {
 		t.Fatalf("Expected error")

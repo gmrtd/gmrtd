@@ -8,6 +8,6 @@ type StaticTransceiver struct {
 var _ Transceiver = (*StaticTransceiver)(nil)
 
 // Transceive returns RApdu (not a copy), ignoring its arguments.
-func (transceiver *StaticTransceiver) Transceive(_ int, _ int, _ int, _ int, _ []byte, _ int, _ []byte) []byte {
+func (transceiver *StaticTransceiver) Transceive(_, _, _, _ int, _ []byte, _ int, _ []byte) []byte {
 	return transceiver.RApdu
 }

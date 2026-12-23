@@ -48,7 +48,7 @@ func getCscaCertPool() (cms.CertPool, error) {
 // bind doesn't like referencing iso7816.Transceiver
 // so we redefine the interface here
 type Transceiver interface {
-	Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte
+	Transceive(cla, ins, p1, p2 int, data []byte, le int, encodedData []byte) []byte
 }
 
 // NB notes for maintainers of this package, deliberately kept out of the doc
@@ -323,7 +323,7 @@ func (r *Reader) WithAAChallenge(challenge []byte) (*Reader, error) {
 // ats are the card's answer to reset and answer to select, if the platform provides them,
 // and may be empty. After a failure, LastReadError classifies the cause and, when
 // RequireAuthenticDocument rejected the document, RejectedDocument returns it.
-func (r *Reader) ReadDocument(password *MrtdPassword, atr []byte, ats []byte) (doc *Document, err error) {
+func (r *Reader) ReadDocument(password *MrtdPassword, atr, ats []byte) (doc *Document, err error) {
 	// Locked for the whole call: see the Reader docstring above.
 	r.mu.Lock()
 	defer r.mu.Unlock()
