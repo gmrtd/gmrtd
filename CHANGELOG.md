@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/gmrtd/gmrtd/compare/v1.12.0...v1.12.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* replace the Brainpool dependency with an in-repo implementation ([#669](https://github.com/gmrtd/gmrtd/issues/669)) ([ef3e9eb](https://github.com/gmrtd/gmrtd/commit/ef3e9ebddcd3a6eb560b15420c5bdaa7cf355d73))
+
 ## [1.12.0](https://github.com/gmrtd/gmrtd/compare/v1.11.10...v1.12.0) (2026-12-21)
 
 
