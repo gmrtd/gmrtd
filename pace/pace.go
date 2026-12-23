@@ -508,7 +508,7 @@ func (pace *Pace) keyAgreementGmEcDh(domainParams *DomainParams, G *cryptoutils.
 
 // performs mutual authentication and sets up secure messaging
 // ecadIC: only populated for CAM
-func (pace *Pace) mutualAuthGmEcDh(paceConfig *PaceConfig, domainParams *DomainParams, sharedSecret []byte, termPub *cryptoutils.EcPoint, chipPub *cryptoutils.EcPoint) (ecadIC []byte, err error) {
+func (pace *Pace) mutualAuthGmEcDh(paceConfig *PaceConfig, domainParams *DomainParams, sharedSecret []byte, termPub, chipPub *cryptoutils.EcPoint) (ecadIC []byte, err error) {
 	// derive KSenc / KSmac
 	var ksEnc, ksMac []byte
 	ksEnc = cryptoutils.KDF(sharedSecret, cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)

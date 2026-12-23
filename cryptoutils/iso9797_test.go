@@ -292,7 +292,7 @@ func TestISO9797RetailMacDesWithDepsErrorCases(t *testing.T) {
 			key:          validKey,
 			data:         validData,
 			cipherForKey: CipherForKey,
-			cryptCBC: func(block cipher.Block, iv []byte, data []byte, encrypt bool) ([]byte, error) {
+			cryptCBC: func(block cipher.Block, iv, data []byte, encrypt bool) ([]byte, error) {
 				return nil, errBoom
 			},
 			wantErr:       errBoom,
@@ -305,7 +305,7 @@ func TestISO9797RetailMacDesWithDepsErrorCases(t *testing.T) {
 			cipherForKey: CipherForKey,
 			cryptCBC: func() cbcCryptFunc {
 				calls := 0
-				return func(block cipher.Block, iv []byte, data []byte, encrypt bool) ([]byte, error) {
+				return func(block cipher.Block, iv, data []byte, encrypt bool) ([]byte, error) {
 					calls++
 					if calls == 2 {
 						return nil, errBoom
@@ -323,7 +323,7 @@ func TestISO9797RetailMacDesWithDepsErrorCases(t *testing.T) {
 			cipherForKey: CipherForKey,
 			cryptCBC: func() cbcCryptFunc {
 				calls := 0
-				return func(block cipher.Block, iv []byte, data []byte, encrypt bool) ([]byte, error) {
+				return func(block cipher.Block, iv, data []byte, encrypt bool) ([]byte, error) {
 					calls++
 					if calls == 3 {
 						return nil, errBoom

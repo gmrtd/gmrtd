@@ -35,7 +35,7 @@ func (apdu *CApdu) IsExtended() bool {
 
 // NewCApdu returns a C-APDU with the given header, data and Le. Le 0 means no Le field;
 // Le 256 (short) or 65536 (extended) is encoded as zero, requesting the maximum length.
-func NewCApdu(cla byte, ins byte, p1 byte, p2 byte, data []byte, le int) *CApdu {
+func NewCApdu(cla, ins, p1, p2 byte, data []byte, le int) *CApdu {
 	return &CApdu{cla: cla, ins: ins, p1: p1, p2: p2, data: data, le: le}
 }
 

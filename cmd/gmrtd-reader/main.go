@@ -29,7 +29,7 @@ type PCSCTransceiver struct {
 
 var _ iso7816.Transceiver = (*PCSCTransceiver)(nil)
 
-func (transceiver *PCSCTransceiver) Transceive(_ int, _ int, _ int, _ int, _ []byte, _ int, encodedData []byte) (rApduBytes []byte) {
+func (transceiver *PCSCTransceiver) Transceive(_, _, _, _ int, _ []byte, _ int, encodedData []byte) (rApduBytes []byte) {
 	rApduBytes, err := transceiver.card.Apdu(encodedData)
 	if err != nil {
 		slog.Error("Transceive", "error", err)

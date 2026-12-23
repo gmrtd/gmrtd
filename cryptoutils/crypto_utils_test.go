@@ -624,7 +624,6 @@ func TestDecodeX962EcPoint(t *testing.T) {
 		data    []byte
 		wantErr bool
 	}{
-		// TODO - update to include some brainpool tests
 		{
 			name:    "valid uncompressed point for matching curve",
 			curve:   p256,

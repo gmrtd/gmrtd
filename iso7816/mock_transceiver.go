@@ -33,7 +33,7 @@ func (transceiver *MockTransceiver) AddReqRsp(reqHexStr, rspHexStr string) {
 
 // Transceive returns a copy of the first registered R-APDU whose C-APDU equals encodedData,
 // ignoring the other arguments. It logs the C-APDU and returns an empty slice if none matches.
-func (transceiver *MockTransceiver) Transceive(_ int, _ int, _ int, _ int, _ []byte, _ int, encodedData []byte) []byte {
+func (transceiver *MockTransceiver) Transceive(_, _, _, _ int, _ []byte, _ int, encodedData []byte) []byte {
 	// NB we ignore the raw cApdu fields (cla,ins,p1,p2,data,l2) and just use encodedData (which is the same)
 	for i := range transceiver.reqRspArr {
 		if bytes.Equal(transceiver.reqRspArr[i].req, encodedData) {

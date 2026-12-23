@@ -5,5 +5,5 @@ package iso7816
 // encoded form, so an implementation can use whichever suits its NFC API. There is no error
 // result: NfcSession treats a response of fewer than 2 bytes as an error.
 type Transceiver interface {
-	Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte
+	Transceive(cla, ins, p1, p2 int, data []byte, le int, encodedData []byte) []byte
 }

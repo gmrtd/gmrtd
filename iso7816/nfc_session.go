@@ -214,7 +214,7 @@ func (nfc *NfcSession) GeneralAuthenticate(commandChaining bool, data []byte) ([
 // fallback (readWithFallback) and the chip may still support extended reads.
 //
 // NB not used for an always-short Le, as e.g. DH-based PACE responses can exceed 256 bytes.
-func (nfc *NfcSession) doAuthAPDU(cla byte, ins byte, data []byte, desc string) (*RApdu, error) {
+func (nfc *NfcSession) doAuthAPDU(cla, ins byte, data []byte, desc string) (*RApdu, error) {
 	le := nfc.maxLe
 	if nfc.authShortLe {
 		le = min(le, authShortLe)
@@ -254,7 +254,7 @@ func (e *StatusError) Error() string {
 // data, e.g. P1 C1 to select PACE or 41 to select Chip Authentication. It returns a
 // *StatusError if the chip answers with a status other than 9000. Send only P2 A4: the error
 // names MSE:Set AT (CmdMseSetAT) whatever P2 was sent.
-func (nfc *NfcSession) MseSetAT(p1 uint8, p2 uint8, data []byte) error {
+func (nfc *NfcSession) MseSetAT(p1, p2 uint8, data []byte) error {
 	return nfc.mseSet(CmdMseSetAT, "MseSetAT", p1, p2, data)
 }
 
@@ -265,7 +265,7 @@ func (nfc *NfcSession) MseSetKAT(data []byte) error {
 	return nfc.mseSet(CmdMseSetKAT, "MseSetKAT", 0x41, 0xA6, data)
 }
 
-func (nfc *NfcSession) mseSet(command string, caller string, p1 uint8, p2 uint8, data []byte) error {
+func (nfc *NfcSession) mseSet(command, caller string, p1, p2 uint8, data []byte) error {
 	cApdu := NewCApdu(0x00, INS_MANAGE_SE, p1, p2, data, 0)
 
 	rApdu, err := nfc.DoAPDU(cApdu, fmt.Sprintf("%s (p1:%02x,p2:%02x)", command, p1, p2))

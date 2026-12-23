@@ -866,7 +866,7 @@ type bacRejectingTransceiver struct {
 	testchip.Files
 }
 
-func (transceiver *bacRejectingTransceiver) Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte {
+func (transceiver *bacRejectingTransceiver) Transceive(cla, ins, p1, p2 int, data []byte, le int, encodedData []byte) []byte {
 	switch ins {
 	case int(iso7816.INS_GET_CHALLENGE):
 		return utils.HexToBytes("01020304050607089000")

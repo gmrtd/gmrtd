@@ -52,7 +52,7 @@ func NewBAC(t testing.TB, pass *password.Password, inner iso7816.Transceiver) *B
 	}
 }
 
-func (chip *BACChip) Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte {
+func (chip *BACChip) Transceive(cla, ins, p1, p2 int, data []byte, le int, encodedData []byte) []byte {
 	if chip.ksEnc == nil {
 		switch ins {
 		case int(iso7816.INS_GET_CHALLENGE):
@@ -130,7 +130,7 @@ func (chip *BACChip) sscIncrement() {
 	}
 }
 
-func (chip *BACChip) smTransceive(cla int, ins int, p1 int, p2 int, data []byte) []byte {
+func (chip *BACChip) smTransceive(cla, ins, p1, p2 int, data []byte) []byte {
 	const rApduSmDataObjectsMissing = "6988"
 
 	if cla&0x0C != 0x0C {
@@ -170,20 +170,7 @@ func (chip *BACChip) smTransceive(cla int, ins int, p1 int, p2 int, data []byte)
 		}
 	}
 
-	le := 0
-	if do97.IsValidNode() {
-		for _, b := range do97.Value() {
-			le = (le << 8) | int(b)
-		}
-		if le == 0 {
-			le = 256
-			if len(do97.Value()) > 1 {
-				le = 65536
-			}
-		}
-	}
-
-	rsp := chip.inner.Transceive(cla&^0x0C, ins, p1, p2, plain, le, nil)
+	rsp := chip.inner.Transceive(cla&^0x0C, ins, p1, p2, plain, smLe(do97), nil)
 	if len(rsp) < 2 {
 		return []byte{0x6F, 0x00}
 	}
@@ -202,6 +189,26 @@ func (chip *BACChip) smTransceive(cla int, ins int, p1 int, p2 int, data []byte)
 	return append(out.Encode(), sw...)
 }
 
+// smLe returns the Le carried in DO'97', or 0 if there is none. An encoded zero stands for
+// the largest value of its length: 256 for one byte, 65536 for more.
+func smLe(do97 tlv.TlvNode) int {
+	if !do97.IsValidNode() {
+		return 0
+	}
+
+	le := 0
+	for _, b := range do97.Value() {
+		le = (le << 8) | int(b)
+	}
+	if le != 0 {
+		return le
+	}
+	if len(do97.Value()) > 1 {
+		return 65536
+	}
+	return 256
+}
+
 // Files is a plain chip that serves a set of EFs by file id: SELECT succeeds for the MF,
 // the MRTD AID and those files, READ BINARY returns slices of the selected file, and anything else
 // (e.g. BAC or PACE) is answered as unsupported. Enough for a read to run all of its steps without
@@ -216,7 +223,7 @@ func (transceiver *Files) Selected() []byte { return transceiver.selected }
 
 var _ iso7816.Transceiver = (*Files)(nil)
 
-func (transceiver *Files) Transceive(_ int, ins int, p1 int, p2 int, data []byte, le int, _ []byte) []byte {
+func (transceiver *Files) Transceive(_, ins, p1, p2 int, data []byte, le int, _ []byte) []byte {
 	switch {
 	case ins == int(iso7816.INS_SELECT) && p1 == 0x02: // select EF
 		transceiver.selected = nil

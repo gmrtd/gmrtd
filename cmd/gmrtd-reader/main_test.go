@@ -270,23 +270,6 @@ func TestRunWithDepsRejectsInvalidMaxReadBeforePCSC(t *testing.T) {
 	}
 }
 
-// TODO
-/*
-func TestRunWithDepsCscaMasterListError(t *testing.T) {
-	wantErr := errors.New("csca boom")
-
-	deps := defaultAppDeps()
-	deps.cscaMasterList = func() (cms.CertPool, error) {
-		return nil, wantErr
-	}
-
-	err := runWithDeps([]string{"-can", "123456"}, deps)
-	if !errors.Is(err, wantErr) {
-		t.Fatalf("got %v, want %v", err, wantErr)
-	}
-}
-*/
-
 type fakeCard struct {
 	disconnectCalled bool
 }
