@@ -3,6 +3,7 @@ module github.com/gmrtd/gmrtd
 go 1.26.10
 
 require (
+	filippo.io/nistec v0.0.4
 	github.com/aead/cmac v0.0.0-20160719120800-7af84192f0b1
 	github.com/dumacp/smartcard v0.1.8
 	github.com/fxamacker/cbor/v2 v2.10.0

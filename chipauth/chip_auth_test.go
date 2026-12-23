@@ -2,7 +2,6 @@ package chipauth
 
 import (
 	"bytes"
-	"crypto/elliptic"
 	"encoding/asn1"
 	"encoding/binary"
 	"errors"
@@ -273,9 +272,9 @@ func TestChipAuthAT(t *testing.T) {
 	nfc.SetSecureMessaging(sm)
 
 	// setup static EC keys for test
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -292,7 +291,7 @@ func TestChipAuthAT(t *testing.T) {
 
 	chipAuth := NewChipAuth(nfc, doc)
 
-	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+	chipAuth.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	var result *document.ChipAuthResult
 
@@ -396,9 +395,9 @@ func TestChipAuthDE(t *testing.T) {
 	nfc.SetSecureMessaging(sm)
 
 	// setup static EC keys for test
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -415,7 +414,7 @@ func TestChipAuthDE(t *testing.T) {
 
 	chipAuth := NewChipAuth(nfc, doc)
 
-	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+	chipAuth.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	var result *document.ChipAuthResult
 
@@ -582,9 +581,9 @@ func TestChipAuthFR(t *testing.T) {
 	nfc.SetSecureMessaging(recordedFRSecureMessaging(t))
 
 	// setup static EC keys for test
-	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+	getTestKeyGenEc := func() func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 		var idx int
-		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		return func(ec *cryptoutils.Curve) (keypair cryptoutils.EcKeypair) {
 			switch idx {
 			case 0:
 				keypair = cryptoutils.NewEcKeypair(
@@ -601,7 +600,7 @@ func TestChipAuthFR(t *testing.T) {
 
 	chipAuth := NewChipAuth(nfc, &doc)
 
-	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+	chipAuth.keyGeneratorEc = fixedKeys(getTestKeyGenEc())
 
 	var result *document.ChipAuthResult
 
@@ -1034,7 +1033,7 @@ func TestVerifyEvidence(t *testing.T) {
 		evidence := *validEvidence
 		evidence.TermPubKey = []byte{0x04}
 		result, err := VerifyEvidence(doc, &evidence)
-		if result != nil || err == nil || !strings.Contains(err.Error(), "DecodeX962EcPoint error") {
+		if result != nil || err == nil || !strings.Contains(err.Error(), "DecodePoint error") {
 			t.Fatalf("expected no CA result and a terminal point error, got %v, %v", result, err)
 		}
 	})
@@ -1187,11 +1186,19 @@ func (t *abortingOnExtendedLeTransceiver) Transceive(_, ins, _, _ int, _ []byte,
 	return utils.HexToBytes("6A82")
 }
 
-func recordedATKeypair(_ elliptic.Curve) cryptoutils.EcKeypair {
+func recordedATKeypair(_ *cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
 	return cryptoutils.NewEcKeypair(
 		utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
 		utils.HexToBytes("4827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA"),
-		utils.HexToBytes("06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"))
+		utils.HexToBytes("06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2")), nil
+}
+
+// fixedKeys makes a key generator for ChipAuth from one that returns fixed test keys, which
+// cannot fail.
+func fixedKeys(generate func(ec *cryptoutils.Curve) cryptoutils.EcKeypair) func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+	return func(ec *cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+		return generate(ec), nil
+	}
 }
 
 func TestChipAuthRejectsUnselectedDG14(t *testing.T) {
@@ -1397,13 +1404,18 @@ func TestChipAuthMseSetATKeyReference(t *testing.T) {
 // must not send one either.
 func TestMseSetKATRejectsNegativeKeyId(t *testing.T) {
 	doc := chipAuthATDG14(t)
-	curve, _, err := doc.Mf.Lds1.Dg14.SecInfos.ChipAuthPubKeyInfos[0].ChipAuthenticationPublicKey.EcCurveAndPubKey(true)
+	curve, _, err := doc.Mf.Lds1.Dg14.SecInfos.ChipAuthPubKeyInfos[0].ChipAuthenticationPublicKey.EcPubKey(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	termKeypair, _ := recordedATKeypair(curve)
+	termPubKey, err := curve.EncodePoint(termKeypair.Pub)
 	if err != nil {
 		t.Fatal(err)
 	}
 	nfc := iso7816.NewNfcSession(&iso7816.MockTransceiver{})
 	ca := NewChipAuth(nfc, doc)
-	err = ca.doMseSetKAT(curve, recordedATKeypair(*curve), &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdh3DesCbcCbc, Version: 1, KeyId: big.NewInt(-1)})
+	err = ca.doMseSetKAT(termPubKey, &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdh3DesCbcCbc, Version: 1, KeyId: big.NewInt(-1)})
 	if err == nil || !strings.Contains(err.Error(), "negative key ID") || len(nfc.ApduLog().Entries) != 0 {
 		t.Fatalf("expected a key ID error before any command, got %v", err)
 	}
@@ -1593,13 +1605,13 @@ func newMyChipAuth(t *testing.T, chip iso7816.Transceiver) (*ChipAuth, *iso7816.
 	nfc.SetSecureMessaging(sm)
 	ca := NewChipAuth(nfc, doc)
 	generated := false
-	ca.keyGeneratorEc = func(elliptic.Curve) cryptoutils.EcKeypair {
+	ca.keyGeneratorEc = func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
 		// the session keys must come from the one key pair whose public key the chip received
 		if generated {
 			t.Fatal("Chip Authentication generated a second terminal key pair")
 		}
 		generated = true
-		return cryptoutils.NewEcKeypair(utils.HexToBytes(myTermPri), utils.HexToBytes(myTermPubX), utils.HexToBytes(myTermPubY))
+		return cryptoutils.NewEcKeypair(utils.HexToBytes(myTermPri), utils.HexToBytes(myTermPubX), utils.HexToBytes(myTermPubY)), nil
 	}
 	return ca, nfc, sm, doc
 }
@@ -1729,5 +1741,100 @@ func TestChipAuth3DESDoesNotFallBackOnBrokenExchange(t *testing.T) {
 			}
 			assertCommandOrder(t, chip, "2241A4")
 		})
+	}
+}
+
+// A terminal key that cannot be used must end Chip Authentication with an error: before
+// anything is sent if the public key cannot be encoded, and before secure messaging is
+// replaced if no session keys can be derived.
+func TestChipAuthRejectsUnusableTerminalKey(t *testing.T) {
+	valid, err := recordedATKeypair(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	errKeyGen := errors.New("no key")
+
+	testCases := []struct {
+		name      string
+		keyGen    func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error)
+		wantApdus int
+	}{
+		{
+			name:   "generator fails",
+			keyGen: func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) { return cryptoutils.EcKeypair{}, errKeyGen },
+		},
+		{
+			name: "public key not on the curve",
+			keyGen: func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+				return cryptoutils.EcKeypair{Pri: valid.Pri, Pub: &cryptoutils.EcPoint{X: big.NewInt(1), Y: big.NewInt(1)}}, nil
+			},
+		},
+		{
+			name: "private key of zero",
+			keyGen: func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error) {
+				return cryptoutils.EcKeypair{Pri: make([]byte, len(valid.Pri)), Pub: valid.Pub}, nil
+			},
+			// MSE:Set AT and GENERAL AUTHENTICATE, which only carry the public key
+			wantApdus: 2,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			chip := &iso7816.SequenceTransceiver{RApdus: [][]byte{
+				utils.HexToBytes("9000"),
+				utils.HexToBytes("7C009000"),
+			}}
+			nfc := iso7816.NewNfcSession(chip)
+			prior := &passthroughSM{}
+			nfc.SetSecureMessaging(prior)
+			ca := NewChipAuth(nfc, chipAuthATDG14(t))
+			ca.keyGeneratorEc = tc.keyGen
+
+			result, err := ca.DoChipAuth()
+			if err == nil || result == nil || result.Success {
+				t.Fatalf("DoChipAuth = %v, %v, want a failed result and an error", result, err)
+			}
+			if got := len(nfc.ApduLog().Entries); got != tc.wantApdus {
+				t.Errorf("%d APDUs sent, want %d", got, tc.wantApdus)
+			}
+			if got := nfc.SM(); got != iso7816.SecureMessenger(prior) {
+				t.Errorf("secure messaging after failed CA = %v, want the prior secure messaging", got)
+			}
+		})
+	}
+}
+
+// A terminal private key of zero in an evidence file has no public key and gives no session
+// keys.
+func TestVerifyEvidenceRejectsZeroTermPri(t *testing.T) {
+	doc := chipAuthATDG14(t)
+	valid, err := recordedATKeypair(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	curve, _, err := doc.Mf.Lds1.Dg14.SecInfos.ChipAuthPubKeyInfos[0].ChipAuthenticationPublicKey.EcPubKey(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	termPubKey, err := curve.EncodePoint(valid.Pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, termPri := range map[string][]byte{
+		"zero":               make([]byte, len(valid.Pri)),
+		"at the group order": curve.Order().Bytes(),
+	} {
+		evidence := &document.ChipAuthEvidence{
+			TermPri:    termPri,
+			TermPubKey: termPubKey,
+			SmRapdu:    utils.HexToBytes("990290008E0803C4B125B4218CEF9000"),
+			SmSsc:      utils.HexToBytes("00000000000000000000000000000002"),
+		}
+		result, err := VerifyEvidence(doc, evidence)
+		if result != nil || err == nil || !strings.Contains(err.Error(), "TermPri:") {
+			t.Errorf("TermPri %s: VerifyEvidence = %v, %v, want a TermPri error", name, result, err)
+		}
 	}
 }

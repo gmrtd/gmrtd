@@ -1,14 +1,11 @@
 package primecurve
 
-import (
-	"crypto/elliptic"
-	"sync"
-)
+import "sync"
 
 // Domain parameters: FIPS 186-4 appendix D.1.2.1 (Curve P-192, also secp192r1 and
 // prime192v1), with a = p - 3. The standard library has no P-192, but it is standardised
 // domain parameters 8 of ICAO Doc 9303 Part 11 and some documents use it.
-var p192 = sync.OnceValue(func() *curve {
+var p192 = sync.OnceValue(func() *Curve {
 	return newCurve("P-192",
 		"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFF",
 		"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFC",
@@ -20,4 +17,4 @@ var p192 = sync.OnceValue(func() *curve {
 })
 
 // P192 returns the curve NIST P-192, also known as secp192r1 and prime192v1.
-func P192() elliptic.Curve { return p192() }
+func P192() *Curve { return p192() }

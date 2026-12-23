@@ -1,12 +1,10 @@
 package pace
 
 import (
-	"crypto/elliptic"
 	"errors"
 	"fmt"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
-	"github.com/gmrtd/gmrtd/internal/primecurve"
 )
 
 // DomainParams holds the standardised PACE domain parameters selected by a PACEInfo
@@ -14,7 +12,7 @@ import (
 type DomainParams struct {
 	id     int
 	isECDH bool
-	ec     elliptic.Curve
+	ec     *cryptoutils.Curve
 }
 
 var (
@@ -54,67 +52,67 @@ func standardisedDomainParams(paramId int) (*DomainParams, error) {
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     cryptoutils.EllipticP192()}, nil
+			ec:     cryptoutils.P192()}, nil
 	case 9:
 		// Brainpool P192r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP192r1()}, nil
+			ec:     cryptoutils.BrainpoolP192r1()}, nil
 	case 10:
 		// NIST P-224 (secp224r1)
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     elliptic.P224()}, nil
+			ec:     cryptoutils.P224()}, nil
 	case 11:
 		// Brainpool P224r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP224r1()}, nil
+			ec:     cryptoutils.BrainpoolP224r1()}, nil
 	case 12:
 		// NIST P-256 (secp256r1)
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     elliptic.P256()}, nil
+			ec:     cryptoutils.P256()}, nil
 	case 13:
 		// Brainpool P256r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP256r1()}, nil
+			ec:     cryptoutils.BrainpoolP256r1()}, nil
 	case 14:
 		// Brainpool P320r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP320r1()}, nil
+			ec:     cryptoutils.BrainpoolP320r1()}, nil
 	case 15:
 		// NIST P-384 (secp384r1)
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     elliptic.P384()}, nil
+			ec:     cryptoutils.P384()}, nil
 	case 16:
 		// Brainpool P384r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP384r1()}, nil
+			ec:     cryptoutils.BrainpoolP384r1()}, nil
 	case 17:
 		// Brainpool P512r1
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     primecurve.BrainpoolP512r1()}, nil
+			ec:     cryptoutils.BrainpoolP512r1()}, nil
 	case 18:
 		// NIST P-521 (secp521r1)
 		return &DomainParams{
 			id:     paramId,
 			isECDH: true,
-			ec:     elliptic.P521()}, nil
+			ec:     cryptoutils.P521()}, nil
 	default:
 		return nil, fmt.Errorf("%w: %d", ErrPACEParamUnsupported, paramId)
 	}

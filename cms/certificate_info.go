@@ -75,11 +75,11 @@ func (cert *Certificate) KeyType() string {
 	}
 
 	if spki.IsEC() {
-		curve, err := spki.EcCurve()
+		curve, err := spki.Curve()
 		if err != nil {
 			return "EC(?)"
 		}
-		return fmt.Sprintf("EC(%s)", GetCurveName(*curve))
+		return fmt.Sprintf("EC(%s)", curve.Name())
 	}
 
 	if spki.IsRSA() {

@@ -33,7 +33,6 @@ import (
 	"unicode/utf16"
 
 	"github.com/gmrtd/gmrtd/cryptoutils"
-	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/tlv"
 	"github.com/gmrtd/gmrtd/utils"
@@ -52,7 +51,8 @@ type Asn1Parser interface {
 
 // CurveLookup supplies the elliptic curves recognised when resolving EC public keys:
 // GetNamedCurves maps curve OIDs to curves, and GetLookupCurves lists the curves matched
-// against explicitly specified domain parameters.
+// against explicitly specified domain parameters. A curve from GetLookupCurves that is not
+// one of cryptoutils.Curves is ignored.
 type CurveLookup interface {
 	GetNamedCurves() []EcNamedCurve
 	GetLookupCurves() []elliptic.Curve
@@ -99,37 +99,29 @@ var _ CurveLookup = DefaultCurveLookup{}
 // P-521, and Brainpool P192r1 to P512r1.
 func (d DefaultCurveLookup) GetNamedCurves() []EcNamedCurve {
 	return []EcNamedCurve{
-		{oid: oid.OidPrime192v1, curve: cryptoutils.EllipticP192()},
-		{oid: oid.OidSecp224r1, curve: elliptic.P224()},
-		{oid: oid.OidPrime256v1, curve: elliptic.P256()},
-		{oid: oid.OidSecp384r1, curve: elliptic.P384()},
-		{oid: oid.OidSecp521r1, curve: elliptic.P521()},
-		{oid: oid.OidBrainpoolP192r1, curve: primecurve.BrainpoolP192r1()},
-		{oid: oid.OidBrainpoolP224r1, curve: primecurve.BrainpoolP224r1()},
-		{oid: oid.OidBrainpoolP256r1, curve: primecurve.BrainpoolP256r1()},
-		{oid: oid.OidBrainpoolP320r1, curve: primecurve.BrainpoolP320r1()},
-		{oid: oid.OidBrainpoolP384r1, curve: primecurve.BrainpoolP384r1()},
-		{oid: oid.OidBrainpoolP512r1, curve: primecurve.BrainpoolP512r1()},
+		{oid: oid.OidPrime192v1, curve: cryptoutils.P192()},
+		{oid: oid.OidSecp224r1, curve: cryptoutils.P224()},
+		{oid: oid.OidPrime256v1, curve: cryptoutils.P256()},
+		{oid: oid.OidSecp384r1, curve: cryptoutils.P384()},
+		{oid: oid.OidSecp521r1, curve: cryptoutils.P521()},
+		{oid: oid.OidBrainpoolP192r1, curve: cryptoutils.BrainpoolP192r1()},
+		{oid: oid.OidBrainpoolP224r1, curve: cryptoutils.BrainpoolP224r1()},
+		{oid: oid.OidBrainpoolP256r1, curve: cryptoutils.BrainpoolP256r1()},
+		{oid: oid.OidBrainpoolP320r1, curve: cryptoutils.BrainpoolP320r1()},
+		{oid: oid.OidBrainpoolP384r1, curve: cryptoutils.BrainpoolP384r1()},
+		{oid: oid.OidBrainpoolP512r1, curve: cryptoutils.BrainpoolP512r1()},
 	}
 }
 
 // GetLookupCurves returns the curves matched against explicitly specified EC domain
 // parameters: the named curves plus Brainpool P160r1.
 func (d DefaultCurveLookup) GetLookupCurves() []elliptic.Curve {
-	return []elliptic.Curve{
-		cryptoutils.EllipticP192(),
-		elliptic.P224(),
-		elliptic.P256(),
-		elliptic.P384(),
-		elliptic.P521(),
-		primecurve.BrainpoolP160r1(),
-		primecurve.BrainpoolP192r1(),
-		primecurve.BrainpoolP224r1(),
-		primecurve.BrainpoolP256r1(),
-		primecurve.BrainpoolP320r1(),
-		primecurve.BrainpoolP384r1(),
-		primecurve.BrainpoolP512r1(),
+	curves := cryptoutils.Curves()
+	out := make([]elliptic.Curve, len(curves))
+	for i, curve := range curves {
+		out[i] = curve.Elliptic()
 	}
+	return out
 }
 
 // CMSConfig holds configurable dependencies for CMS operations
@@ -1530,7 +1522,7 @@ func Asn1decodeSubjectPublicKeyInfo(data []byte) (SubjectPublicKeyInfo, error) {
 // CurveLookup.GetNamedCurves.
 type EcNamedCurve struct {
 	oid   asn1.ObjectIdentifier
-	curve elliptic.Curve
+	curve *cryptoutils.Curve
 }
 
 // IsEC reports whether the key's algorithm is id-ecPublicKey.
@@ -1544,11 +1536,11 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) IsEC() bool {
 	return true
 }
 
-// EcCurveWithConfig resolves the elliptic curve of an EC key. Explicitly specified domain
+// CurveWithConfig resolves the elliptic curve of an EC key. Explicitly specified domain
 // parameters are matched to a known curve by their prime p only (see
-// ECSpecifiedDomain.EcCurve); otherwise the parameters are read as a named-curve OID. It
-// returns an error for non-EC keys and unsupported curves.
-func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveWithConfig(config *CMSConfig) (curve *elliptic.Curve, err error) {
+// ECSpecifiedDomain.StandardCurve); otherwise the parameters are read as a named-curve OID.
+// It returns an error for non-EC keys and unsupported curves.
+func (subPubKeyInfo *SubjectPublicKeyInfo) CurveWithConfig(config *CMSConfig) (curve *cryptoutils.Curve, err error) {
 	/*
 	* Note: We avoid using 'ParsePKIXPublicKey' as it follows PKIX standard and only allows names curves,
 	*       but passports tend to use specified curves (i.e. curve parameters, even if corresponding to well-known curves)
@@ -1562,7 +1554,7 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveWithConfig(config *CMSConfig) 
 	var specDomain *ECSpecifiedDomain
 	specDomain, err = ParseECSpecifiedDomain(&subPubKeyInfo.Algorithm)
 	if err == nil {
-		curve, err = specDomain.EcCurve(config)
+		curve, err = specDomain.StandardCurve(config)
 		if err != nil {
 			return nil, fmt.Errorf("[EcCurve] EcCurve error: %w", err)
 		}
@@ -1581,7 +1573,7 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveWithConfig(config *CMSConfig) 
 		for i := range namedCurves {
 			if namedCurves[i].oid.Equal(tmpOid) {
 				// found
-				curve = &(namedCurves[i].curve)
+				curve = namedCurves[i].curve
 				break
 			}
 		}
@@ -1595,30 +1587,64 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveWithConfig(config *CMSConfig) 
 	return curve, nil
 }
 
-// EcCurve is EcCurveWithConfig with NewDefaultCMSConfig.
-func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurve() (curve *elliptic.Curve, err error) {
-	return subPubKeyInfo.EcCurveWithConfig(NewDefaultCMSConfig())
+// Curve is CurveWithConfig with NewDefaultCMSConfig.
+func (subPubKeyInfo *SubjectPublicKeyInfo) Curve() (curve *cryptoutils.Curve, err error) {
+	return subPubKeyInfo.CurveWithConfig(NewDefaultCMSConfig())
 }
 
-// EcPubKeyForCurve extracts and decodes the EC public key from the SubjectPublicKeyInfo
+// EcCurveWithConfig is CurveWithConfig, with the curve as a curve of crypto/elliptic.
+//
+// Deprecated: use CurveWithConfig. The methods of an elliptic.Curve are deprecated.
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveWithConfig(config *CMSConfig) (curve *elliptic.Curve, err error) {
+	return ellipticCurve(subPubKeyInfo.CurveWithConfig(config))
+}
+
+// EcCurve is EcCurveWithConfig with NewDefaultCMSConfig.
+//
+// Deprecated: use Curve. The methods of an elliptic.Curve are deprecated.
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurve() (curve *elliptic.Curve, err error) {
+	return ellipticCurve(subPubKeyInfo.Curve())
+}
+
+func ellipticCurve(curve *cryptoutils.Curve, err error) (*elliptic.Curve, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := curve.Elliptic()
+	return &out, nil
+}
+
+// EcPubKeyOnCurve extracts and decodes the EC public key from the SubjectPublicKeyInfo
 // using the caller-provided elliptic curve.
 //
-// This function does NOT derive or validate the curve from the key itself. Instead,
-// it assumes the provided curve is correct and attempts to decode the public key
-// bytes (in X9.62 uncompressed/compressed format) against that curve.
+// This function does NOT derive the curve from the key itself. Instead, it assumes the
+// provided curve is correct and attempts to decode the public key bytes (in X9.62
+// uncompressed format) against that curve.
 //
 // Callers MUST ensure that the supplied curve matches the expected domain parameters
 // for the key. Providing an incorrect curve may result in decoding failure or,
-// worse, successful decoding of an invalid point under the wrong curve.
+// worse, successful decoding of a point that happens to lie on the wrong curve.
 //
 // Returns an error if:
 //   - the SubjectPublicKeyInfo does not represent an EC key
-//   - the public key bytes cannot be decoded into a valid EC point for the given curve
+//   - the public key bytes cannot be decoded into a point on the given curve
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKeyOnCurve(curve *cryptoutils.Curve) (pubKey *cryptoutils.EcPoint, err error) {
+	// verify this is an EC key
+	if !subPubKeyInfo.IsEC() {
+		return nil, fmt.Errorf("[EcPubKeyOnCurve] Not an EC key")
+	}
+
+	pubKey, err = curve.DecodePoint(subPubKeyInfo.SubjectPublicKey.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("[EcPubKeyOnCurve] %w", err)
+	}
+
+	return pubKey, nil
+}
+
+// EcPubKeyForCurve is EcPubKeyOnCurve for a curve of crypto/elliptic.
 //
-// Security note:
-// This function performs minimal validation and does not check whether the point lies
-// on the curve beyond what DecodeX962EcPoint enforces. Additional validation may be
-// required depending on the trust model.
+// Deprecated: use EcPubKeyOnCurve. The methods of an elliptic.Curve are deprecated.
 func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKeyForCurve(curve elliptic.Curve) (pubKey *cryptoutils.EcPoint, err error) {
 	// verify this is an EC key
 	if !subPubKeyInfo.IsEC() {
@@ -1635,10 +1661,10 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKeyForCurve(curve elliptic.Curve
 	return pubKey, nil
 }
 
-// EcCurveAndPubKey resolves the elliptic curve and decodes the EC public key
+// EcPubKeyWithConfig resolves the elliptic curve and decodes the EC public key
 // from the SubjectPublicKeyInfo.
 //
-// The function first determines the curve from the key metadata (via EcCurve)
+// The function first determines the curve from the key metadata (via CurveWithConfig)
 // and attempts to decode the public key using that curve. If decoding fails,
 // it may optionally attempt a fallback by trying a set of alternative curves.
 //
@@ -1663,24 +1689,24 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKeyForCurve(curve elliptic.Curve
 // or malicious inputs. Callers SHOULD carefully configure or disable fallback
 // depending on their trust model. In high-assurance contexts, strict enforcement
 // of the advertised curve is typically preferred.
-func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKeyWithConfig(config *CMSConfig, allowCurveFallback bool) (curve *elliptic.Curve, pubKey *cryptoutils.EcPoint, err error) {
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKeyWithConfig(config *CMSConfig, allowCurveFallback bool) (curve *cryptoutils.Curve, pubKey *cryptoutils.EcPoint, err error) {
 	// verify this is an EC key
 	if !subPubKeyInfo.IsEC() {
 		return nil, nil, fmt.Errorf("[EcCurveAndPubKey] Not an EC key")
 	}
 
-	curve, err = subPubKeyInfo.EcCurveWithConfig(config)
+	curve, err = subPubKeyInfo.CurveWithConfig(config)
 	if err != nil {
 		return nil, nil, fmt.Errorf("[EcCurveAndPubKey] EcCurve error: %w", err)
 	}
 
-	pubKey, err = subPubKeyInfo.EcPubKeyForCurve(*curve)
+	pubKey, err = subPubKeyInfo.EcPubKeyOnCurve(curve)
 	if err != nil {
 		if !allowCurveFallback {
 			return nil, nil, fmt.Errorf("[EcCurveAndPubKey] EcPubKeyForCurve error: %w", err)
 		} else {
 			// log warning AND reset error, as we'll be attempting alternative curves
-			slog.Warn("[EcCurveAndPubKey] unable to get PublicKey for Curve, possible Curve mismatch, trying alternative curves", "origCurve", GetCurveName(*curve), "subjectPublicKey", utils.BytesToHex(subPubKeyInfo.SubjectPublicKey.Bytes))
+			slog.Warn("[EcCurveAndPubKey] unable to get PublicKey for Curve, possible Curve mismatch, trying alternative curves", "origCurve", curve.Name(), "subjectPublicKey", utils.BytesToHex(subPubKeyInfo.SubjectPublicKey.Bytes))
 			err = nil
 		}
 	} else {
@@ -1692,18 +1718,17 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKeyWithConfig(config *CM
 	{
 		slog.Debug("[EcCurveAndPubKey] evaluating alternative curves...")
 
-		for _, altCurve := range getAlternativeCurvesFn(*curve) {
-			altCurveName := GetCurveName(altCurve)
-			slog.Debug("[EcCurveAndPubKey] trying alternative curve", "curve", altCurveName)
+		for _, altCurve := range getAlternativeCurvesFn(curve) {
+			slog.Debug("[EcCurveAndPubKey] trying alternative curve", "curve", altCurve.Name())
 
-			pubKey, err := subPubKeyInfo.EcPubKeyForCurve(altCurve)
+			pubKey, err := subPubKeyInfo.EcPubKeyOnCurve(altCurve)
 			if err != nil {
-				slog.Debug("[EcCurveAndPubKey] alternative curve not valid for public-key", "altCurve", altCurveName)
+				slog.Debug("[EcCurveAndPubKey] alternative curve not valid for public-key", "altCurve", altCurve.Name())
 			}
 
 			if pubKey != nil {
-				slog.Warn("[EcCurveAndPubKey] valid alternative curve found", "origCurve", GetCurveName(*curve), "altCurve", altCurveName, "subjectPublicKey", utils.BytesToHex(subPubKeyInfo.SubjectPublicKey.Bytes))
-				return &altCurve, pubKey, nil
+				slog.Warn("[EcCurveAndPubKey] valid alternative curve found", "origCurve", curve.Name(), "altCurve", altCurve.Name(), "subjectPublicKey", utils.BytesToHex(subPubKeyInfo.SubjectPublicKey.Bytes))
+				return altCurve, pubKey, nil
 			}
 		}
 	}
@@ -1711,7 +1736,27 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKeyWithConfig(config *CM
 	return nil, nil, fmt.Errorf("[EcCurveAndPubKey] Unable to get PublicKey")
 }
 
+// EcPubKey is EcPubKeyWithConfig with NewDefaultCMSConfig.
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcPubKey(allowCurveFallback bool) (curve *cryptoutils.Curve, pubKey *cryptoutils.EcPoint, err error) {
+	return subPubKeyInfo.EcPubKeyWithConfig(NewDefaultCMSConfig(), allowCurveFallback)
+}
+
+// EcCurveAndPubKeyWithConfig is EcPubKeyWithConfig, with the curve as a curve of
+// crypto/elliptic.
+//
+// Deprecated: use EcPubKeyWithConfig. The methods of an elliptic.Curve are deprecated.
+func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKeyWithConfig(config *CMSConfig, allowCurveFallback bool) (curve *elliptic.Curve, pubKey *cryptoutils.EcPoint, err error) {
+	resolved, pubKey, err := subPubKeyInfo.EcPubKeyWithConfig(config, allowCurveFallback)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := resolved.Elliptic()
+	return &out, pubKey, nil
+}
+
 // EcCurveAndPubKey is EcCurveAndPubKeyWithConfig with NewDefaultCMSConfig.
+//
+// Deprecated: use EcPubKey. The methods of an elliptic.Curve are deprecated.
 func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKey(allowCurveFallback bool) (curve *elliptic.Curve, pubKey *cryptoutils.EcPoint, err error) {
 	return subPubKeyInfo.EcCurveAndPubKeyWithConfig(NewDefaultCMSConfig(), allowCurveFallback)
 }
@@ -1837,6 +1882,9 @@ func ParseECSpecifiedDomain(algIdentifier *AlgorithmIdentifier) (out *ECSpecifie
 	return out, nil
 }
 
+// StandardCurve returns the supported curve over the prime field of these domain parameters,
+// which are matched by their prime p only.
+//
 // Technically we should support 'total' cryptographic agility and allow the MRTD to
 // dictate any DH/ECDH parameters of its choosing. However, it's more likely that MRTDs
 // are referencing well-known parameters instead of using random (and potentially unsafe)
@@ -1855,7 +1903,7 @@ func ParseECSpecifiedDomain(algIdentifier *AlgorithmIdentifier) (out *ECSpecifie
 //	SubjectPublicKeyInfo  ::=  SEQUENCE  {
 //	   algorithm            AlgorithmIdentifier,
 //	   subjectPublicKey     BIT STRING  }
-func (specDomain ECSpecifiedDomain) EcCurve(config *CMSConfig) (*elliptic.Curve, error) {
+func (specDomain ECSpecifiedDomain) StandardCurve(config *CMSConfig) (*cryptoutils.Curve, error) {
 	slog.Debug("EcCurve", "Params", utils.BytesToHex(specDomain.FieldId.Parameters.Bytes))
 
 	// NB sometimes there can be leading zero
@@ -1865,16 +1913,23 @@ func (specDomain ECSpecifiedDomain) EcCurve(config *CMSConfig) (*elliptic.Curve,
 	// NB we currently expect the use of standard curve, we may need to support custom curves in the future (but hopefully not)
 	lookupCurves := config.CurveLookup.GetLookupCurves()
 	for i := 0; i < len(lookupCurves); i++ {
-		var ec elliptic.Curve = lookupCurves[i]
+		curve := cryptoutils.CurveFromElliptic(lookupCurves[i])
 
 		// match using the 'prime field' (P)
-		if slices.Equal(ec.Params().P.Bytes(), specDomainPBytes) {
+		if curve != nil && slices.Equal(curve.Prime().Bytes(), specDomainPBytes) {
 			slog.Debug("EcCurve", "curveIdx", i, "specDomain", specDomain)
-			return &ec, nil
+			return curve, nil
 		}
 	}
 
 	return nil, fmt.Errorf("(ECSpecifiedDomain.EcCurve) unsupported CA EC (Params:%x) (Raw:%x)", specDomain.FieldId.Parameters.Bytes, specDomain.Raw)
+}
+
+// EcCurve is StandardCurve, with the curve as a curve of crypto/elliptic.
+//
+// Deprecated: use StandardCurve. The methods of an elliptic.Curve are deprecated.
+func (specDomain ECSpecifiedDomain) EcCurve(config *CMSConfig) (*elliptic.Curve, error) {
+	return ellipticCurve(specDomain.StandardCurve(config))
 }
 
 /*

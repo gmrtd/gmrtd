@@ -2,10 +2,9 @@ package primecurve
 
 import (
 	"bytes"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"math/big"
 	"testing"
 
@@ -14,36 +13,46 @@ import (
 
 type namedCurve struct {
 	name    string
-	curve   elliptic.Curve
+	curve   *Curve
 	bitSize int
 }
 
 func allCurves() []namedCurve {
 	return []namedCurve{
-		{"brainpoolP160r1", BrainpoolP160r1(), 160},
-		{"brainpoolP192r1", BrainpoolP192r1(), 192},
-		{"brainpoolP224r1", BrainpoolP224r1(), 224},
-		{"brainpoolP256r1", BrainpoolP256r1(), 256},
-		{"brainpoolP320r1", BrainpoolP320r1(), 320},
-		{"brainpoolP384r1", BrainpoolP384r1(), 384},
-		{"brainpoolP512r1", BrainpoolP512r1(), 512},
+		{"BrainpoolP160r1", BrainpoolP160r1(), 160},
+		{"BrainpoolP192r1", BrainpoolP192r1(), 192},
+		{"BrainpoolP224r1", BrainpoolP224r1(), 224},
+		{"BrainpoolP256r1", BrainpoolP256r1(), 256},
+		{"BrainpoolP320r1", BrainpoolP320r1(), 320},
+		{"BrainpoolP384r1", BrainpoolP384r1(), 384},
+		{"BrainpoolP512r1", BrainpoolP512r1(), 512},
 		{"P-192", P192(), 192},
 	}
 }
 
-func isInfinity(x, y *big.Int) bool {
-	return x.Sign() == 0 && y.Sign() == 0
+// encodeXY returns the uncompressed encoding of (x, y) without checking the point.
+func encodeXY(c *Curve, x, y *big.Int) []byte {
+	out := make([]byte, 1+2*c.size)
+	out[0] = 4
+	x.FillBytes(out[1 : 1+c.size])
+	y.FillBytes(out[1+c.size:])
+	return out
 }
 
-func samePoint(x1, y1, x2, y2 *big.Int) bool {
-	return x1.Cmp(x2) == 0 && y1.Cmp(y2) == 0
+func basePoint(c *Curve) []byte {
+	return encodeXY(c, c.params.Gx, c.params.Gy)
+}
+
+func negate(c *Curve, p []byte) []byte {
+	y := new(big.Int).SetBytes(p[1+c.size:])
+	return encodeXY(c, new(big.Int).SetBytes(p[1:1+c.size]), y.Sub(c.params.P, y))
 }
 
 // knownAnswer is one ECDH exchange, and optionally an ECDSA signature by party A over msg
 // (hashed with SHA-256), computed by an independent implementation.
 type knownAnswer struct {
 	name           string
-	curve          elliptic.Curve
+	curve          *Curve
 	dA, xA, yA     string
 	dB, xB, yB     string
 	xZ, yZ         string // yZ is empty where the source only gives the shared x-coordinate
@@ -54,55 +63,68 @@ func (ka knownAnswer) check(t *testing.T) {
 	t.Helper()
 
 	c := ka.curve
-	xA, yA := new(big.Int).SetBytes(utils.HexToBytes(ka.xA)), new(big.Int).SetBytes(utils.HexToBytes(ka.yA))
+	pubA := append(append([]byte{4}, utils.HexToBytes(ka.xA)...), utils.HexToBytes(ka.yA)...)
+	pubB := append(append([]byte{4}, utils.HexToBytes(ka.xB)...), utils.HexToBytes(ka.yB)...)
+
+	if got, err := c.ScalarBaseMult(utils.HexToBytes(ka.dA)); err != nil || !bytes.Equal(got, pubA) {
+		t.Errorf("%s: dA*G = %X (%v), want %X", ka.name, got, err, pubA)
+	}
+	if got, err := c.ScalarBaseMult(utils.HexToBytes(ka.dB)); err != nil || !bytes.Equal(got, pubB) {
+		t.Errorf("%s: dB*G = %X (%v), want %X", ka.name, got, err, pubB)
+	}
+
+	shared1, err1 := c.ScalarMult(pubB, utils.HexToBytes(ka.dA))
+	shared2, err2 := c.ScalarMult(pubA, utils.HexToBytes(ka.dB))
+	if err1 != nil || err2 != nil || !bytes.Equal(shared1, shared2) {
+		t.Fatalf("%s: shared points %X (%v) and %X (%v) differ", ka.name, shared1, err1, shared2, err2)
+	}
+	if x := shared1[1 : 1+c.size]; !bytes.Equal(x, utils.HexToBytes(ka.xZ)) {
+		t.Errorf("%s: shared x = %X, want %s", ka.name, x, ka.xZ)
+	}
+	if y := shared1[1+c.size:]; ka.yZ != "" && !bytes.Equal(y, utils.HexToBytes(ka.yZ)) {
+		t.Errorf("%s: shared y = %X, want %s", ka.name, y, ka.yZ)
+	}
+
+	// the crypto/elliptic view of the curve must give the same point
 	xB, yB := new(big.Int).SetBytes(utils.HexToBytes(ka.xB)), new(big.Int).SetBytes(utils.HexToBytes(ka.yB))
-
-	if x, y := c.ScalarBaseMult(utils.HexToBytes(ka.dA)); !samePoint(x, y, xA, yA) {
-		t.Errorf("%s: dA*G = (%X, %X), want (%s, %s)", ka.name, x, y, ka.xA, ka.yA)
-	}
-	if x, y := c.ScalarBaseMult(utils.HexToBytes(ka.dB)); !samePoint(x, y, xB, yB) {
-		t.Errorf("%s: dB*G = (%X, %X), want (%s, %s)", ka.name, x, y, ka.xB, ka.yB)
-	}
-
-	xZ := new(big.Int).SetBytes(utils.HexToBytes(ka.xZ))
-	x1, y1 := c.ScalarMult(xB, yB, utils.HexToBytes(ka.dA))
-	x2, y2 := c.ScalarMult(xA, yA, utils.HexToBytes(ka.dB))
-	if x1.Cmp(xZ) != 0 || !samePoint(x1, y1, x2, y2) {
-		t.Errorf("%s: shared point (%X, %X) and (%X, %X), want x = %s", ka.name, x1, y1, x2, y2, ka.xZ)
-	}
-	if ka.yZ != "" && y1.Cmp(new(big.Int).SetBytes(utils.HexToBytes(ka.yZ))) != 0 {
-		t.Errorf("%s: shared y = %X, want %s", ka.name, y1, ka.yZ)
+	if x, y := c.Elliptic().ScalarMult(xB, yB, utils.HexToBytes(ka.dA)); !bytes.Equal(encodeXY(c, x, y), shared1) {
+		t.Errorf("%s: Elliptic().ScalarMult gives another shared point", ka.name)
 	}
 
 	if ka.signature == "" {
 		return
 	}
-	pub := &ecdsa.PublicKey{Curve: c, X: xA, Y: yA}
 	digest := sha256.Sum256([]byte(ka.msg))
-	if !ecdsa.VerifyASN1(pub, digest[:], utils.HexToBytes(ka.signature)) {
+	if !c.VerifyECDSAASN1(pubA, digest[:], utils.HexToBytes(ka.signature)) {
 		t.Errorf("%s: signature did not verify", ka.name)
 	}
+	if c.VerifyECDSAASN1(pubB, digest[:], utils.HexToBytes(ka.signature)) {
+		t.Errorf("%s: signature verified under another key", ka.name)
+	}
 	digest[0] ^= 1
-	if ecdsa.VerifyASN1(pub, digest[:], utils.HexToBytes(ka.signature)) {
+	if c.VerifyECDSAASN1(pubA, digest[:], utils.HexToBytes(ka.signature)) {
 		t.Errorf("%s: signature verified for another digest", ka.name)
 	}
 }
 
 func TestCurveParams(t *testing.T) {
 	for _, tc := range allCurves() {
-		params := tc.curve.Params()
+		c := tc.curve
 
-		if params.BitSize != tc.bitSize || params.P.BitLen() != tc.bitSize {
-			t.Errorf("%s: BitSize = %d and P has %d bits, want %d", tc.name, params.BitSize, params.P.BitLen(), tc.bitSize)
+		if c.params.BitSize != tc.bitSize || c.params.P.BitLen() != tc.bitSize || c.size != (tc.bitSize+7)/8 {
+			t.Errorf("%s: BitSize = %d, P has %d bits and size = %d, want %d bits", tc.name, c.params.BitSize, c.params.P.BitLen(), c.size, tc.bitSize)
 		}
-		if !params.P.ProbablyPrime(32) || !params.N.ProbablyPrime(32) {
+		if !c.params.P.ProbablyPrime(32) || !c.params.N.ProbablyPrime(32) {
 			t.Errorf("%s: P and N must both be prime", tc.name)
 		}
-		if !tc.curve.IsOnCurve(params.Gx, params.Gy) {
-			t.Errorf("%s: base point is not on the curve", tc.name)
+		if err := c.Validate(basePoint(c)); err != nil {
+			t.Errorf("%s: base point: %s", tc.name, err)
 		}
-		if x, y := tc.curve.ScalarBaseMult(params.N.Bytes()); !isInfinity(x, y) {
-			t.Errorf("%s: N*G = (%X, %X), want the point at infinity", tc.name, x, y)
+		if got, err := c.ScalarBaseMult(c.params.N.Bytes()); !errors.Is(err, errInfinity) {
+			t.Errorf("%s: N*G = %X (%v), want the point at infinity", tc.name, got, err)
+		}
+		if c.Name() != tc.name {
+			t.Errorf("%s: Name() = %q", tc.name, c.Name())
 		}
 	}
 }
@@ -119,226 +141,242 @@ func TestNewCurveBadParameterPanics(t *testing.T) {
 	newCurve("", "FF", "01", "0G", "01", "01", "FF")
 }
 
-func TestCurveNames(t *testing.T) {
-	for _, tc := range allCurves() {
-		want := ""
-		if tc.name == "P-192" {
-			want = "P-192"
-		}
-		if got := tc.curve.Params().Name; got != want {
-			t.Errorf("%s: Params().Name = %q, want %q", tc.name, got, want)
-		}
+// invalidPoints returns encodings that every operation must reject, with the error expected.
+func invalidPoints(c *Curve) []struct {
+	name  string
+	point []byte
+	want  error
+} {
+	base := basePoint(c)
+	gx, gy, p := c.params.Gx, c.params.Gy, c.params.P
+	one := big.NewInt(1)
+
+	compressed := append([]byte{2 + byte(gy.Bit(0))}, base[1:1+c.size]...)
+	prefixed := func(prefix byte) []byte {
+		out := bytes.Clone(base)
+		out[0] = prefix
+		return out
+	}
+
+	return []struct {
+		name  string
+		point []byte
+		want  error
+	}{
+		{"nil", nil, errEncoding},
+		{"empty", []byte{}, errEncoding},
+		{"point at infinity", []byte{0}, errEncoding},
+		{"compressed", compressed, errEncoding},
+		{"compressed prefix at full length", prefixed(2), errEncoding},
+		{"hybrid prefix", prefixed(6), errEncoding},
+		{"zero prefix", prefixed(0), errEncoding},
+		{"one byte short", base[:len(base)-1], errEncoding},
+		{"one byte long", append(bytes.Clone(base), 0), errEncoding},
+		{"leading zero byte", append([]byte{0}, base...), errEncoding},
+		{"all-zero coordinates", encodeXY(c, new(big.Int), new(big.Int)), errNotOnCurve},
+		{"y off by one", encodeXY(c, gx, new(big.Int).Add(gy, one)), errNotOnCurve},
+		{"x off by one", encodeXY(c, new(big.Int).Add(gx, one), gy), errNotOnCurve},
+		{"x equal to p", encodeXY(c, p, gy), errNotOnCurve},
+		{"y equal to p", encodeXY(c, gx, p), errNotOnCurve},
+		{"coordinates of all ones", bytes.Repeat([]byte{0xFF}, len(base)), errEncoding},
+		{"all ones after the prefix", append([]byte{4}, bytes.Repeat([]byte{0xFF}, 2*c.size)...), errNotOnCurve},
 	}
 }
 
-func TestGroupLaw(t *testing.T) {
-	zero := new(big.Int)
-
+func TestValidate(t *testing.T) {
 	for _, tc := range allCurves() {
 		c := tc.curve
-		gx, gy, n := c.Params().Gx, c.Params().Gy, c.Params().N
+		base := basePoint(c)
 
-		twoX, twoY := c.ScalarBaseMult([]byte{2})
-		if x, y := c.Double(gx, gy); !samePoint(x, y, twoX, twoY) {
-			t.Errorf("%s: Double(G) differs from 2*G", tc.name)
+		if err := c.Validate(base); err != nil {
+			t.Errorf("%s: base point: %s", tc.name, err)
 		}
-		if x, y := c.Add(gx, gy, gx, gy); !samePoint(x, y, twoX, twoY) {
-			t.Errorf("%s: G+G differs from 2*G", tc.name)
+		if err := c.Validate(negate(c, base)); err != nil {
+			t.Errorf("%s: negated base point: %s", tc.name, err)
 		}
-		if x, y := c.Add(gx, gy, zero, zero); !samePoint(x, y, gx, gy) {
-			t.Errorf("%s: G+infinity differs from G", tc.name)
-		}
-		if x, y := c.Add(zero, zero, gx, gy); !samePoint(x, y, gx, gy) {
-			t.Errorf("%s: infinity+G differs from G", tc.name)
-		}
-		if x, y := c.Add(zero, zero, zero, zero); !isInfinity(x, y) {
-			t.Errorf("%s: infinity+infinity is not the point at infinity", tc.name)
-		}
-		if x, y := c.Double(zero, zero); !isInfinity(x, y) {
-			t.Errorf("%s: Double(infinity) is not the point at infinity", tc.name)
-		}
-
-		negX, negY := c.ScalarBaseMult(new(big.Int).Sub(n, big.NewInt(1)).Bytes())
-		if negX.Cmp(gx) != 0 || new(big.Int).Add(negY, gy).Cmp(c.Params().P) != 0 {
-			t.Errorf("%s: (N-1)*G is not -G", tc.name)
-		}
-		if x, y := c.Add(negX, negY, gx, gy); !isInfinity(x, y) {
-			t.Errorf("%s: -G+G is not the point at infinity", tc.name)
-		}
-
-		for _, k := range [][]byte{nil, {}, {0}, {0, 0, 0}} {
-			if x, y := c.ScalarMult(gx, gy, k); !isInfinity(x, y) {
-				t.Errorf("%s: %x*G is not the point at infinity", tc.name, k)
+		for _, bad := range invalidPoints(c) {
+			if err := c.Validate(bad.point); !errors.Is(err, bad.want) {
+				t.Errorf("%s: Validate(%s) = %v, want %v", tc.name, bad.name, err, bad.want)
 			}
-		}
-		if x, y := c.ScalarMult(zero, zero, []byte{0x12, 0x34}); !isInfinity(x, y) {
-			t.Errorf("%s: k*infinity is not the point at infinity", tc.name)
 		}
 	}
 }
 
-func TestScalarArithmetic(t *testing.T) {
+// No operation may give a result for a point that is not on the curve: a caller that got one
+// from a chip without checking it must not get a shared secret back.
+func TestOperationsRejectInvalidPoints(t *testing.T) {
+	for _, tc := range allCurves() {
+		c := tc.curve
+		base := basePoint(c)
+
+		for _, bad := range invalidPoints(c) {
+			if got, err := c.Add(bad.point, base); got != nil || !errors.Is(err, bad.want) {
+				t.Errorf("%s: Add(%s, G) = %X, %v, want %v", tc.name, bad.name, got, err, bad.want)
+			}
+			if got, err := c.Add(base, bad.point); got != nil || !errors.Is(err, bad.want) {
+				t.Errorf("%s: Add(G, %s) = %X, %v, want %v", tc.name, bad.name, got, err, bad.want)
+			}
+			if got, err := c.ScalarMult(bad.point, []byte{1}); got != nil || !errors.Is(err, bad.want) {
+				t.Errorf("%s: ScalarMult(%s) = %X, %v, want %v", tc.name, bad.name, got, err, bad.want)
+			}
+			if c.VerifyECDSA(bad.point, []byte{1}, big.NewInt(1), big.NewInt(1)) {
+				t.Errorf("%s: VerifyECDSA accepted the key %s", tc.name, bad.name)
+			}
+		}
+	}
+}
+
+func TestAdd(t *testing.T) {
 	a, b := big.NewInt(0x1F2E3D4C5B6A7988), big.NewInt(0x0123456789ABCDEF)
 
 	for _, tc := range allCurves() {
 		c := tc.curve
-		n := c.Params().N
+		base := basePoint(c)
 
-		ax, ay := c.ScalarBaseMult(a.Bytes())
-		bx, by := c.ScalarBaseMult(b.Bytes())
-
-		sumX, sumY := c.ScalarBaseMult(new(big.Int).Add(a, b).Bytes())
-		if x, y := c.Add(ax, ay, bx, by); !samePoint(x, y, sumX, sumY) {
-			t.Errorf("%s: a*G + b*G differs from (a+b)*G", tc.name)
+		twoG, err := c.ScalarBaseMult([]byte{2})
+		if err != nil {
+			t.Fatalf("%s: 2*G: %s", tc.name, err)
+		}
+		if got, err := c.Add(base, base); err != nil || !bytes.Equal(got, twoG) {
+			t.Errorf("%s: G+G = %X (%v), want 2*G", tc.name, got, err)
+		}
+		if got, err := c.Add(base, negate(c, base)); got != nil || !errors.Is(err, errInfinity) {
+			t.Errorf("%s: G+(-G) = %X (%v), want the point at infinity", tc.name, got, err)
 		}
 
-		prodX, prodY := c.ScalarBaseMult(new(big.Int).Mul(a, b).Bytes())
-		if x, y := c.ScalarMult(ax, ay, b.Bytes()); !samePoint(x, y, prodX, prodY) {
-			t.Errorf("%s: b*(a*G) differs from (a*b)*G", tc.name)
+		aG, _ := c.ScalarBaseMult(a.Bytes())
+		bG, _ := c.ScalarBaseMult(b.Bytes())
+		sum, _ := c.ScalarBaseMult(new(big.Int).Add(a, b).Bytes())
+		if got, err := c.Add(aG, bG); err != nil || !bytes.Equal(got, sum) {
+			t.Errorf("%s: a*G + b*G = %X (%v), want (a+b)*G", tc.name, got, err)
 		}
-		if x, y := c.ScalarMult(bx, by, a.Bytes()); !samePoint(x, y, prodX, prodY) {
-			t.Errorf("%s: a*(b*G) differs from (a*b)*G", tc.name)
-		}
-
-		// scalars are not reduced by callers: one above the group order, or with leading
-		// zero bytes, must give the same point
-		if x, y := c.ScalarBaseMult(new(big.Int).Add(a, n).Bytes()); !samePoint(x, y, ax, ay) {
-			t.Errorf("%s: (a+N)*G differs from a*G", tc.name)
-		}
-		if x, y := c.ScalarBaseMult(append([]byte{0, 0}, a.Bytes()...)); !samePoint(x, y, ax, ay) {
-			t.Errorf("%s: a scalar with leading zero bytes gives another point", tc.name)
+		if got, err := c.Add(bG, aG); err != nil || !bytes.Equal(got, sum) {
+			t.Errorf("%s: b*G + a*G = %X (%v), want (a+b)*G", tc.name, got, err)
 		}
 	}
 }
 
-func TestIsOnCurve(t *testing.T) {
+func TestScalarMult(t *testing.T) {
+	t.Parallel()
+
+	a, b := big.NewInt(0x1F2E3D4C5B6A7988), big.NewInt(0x0123456789ABCDEF)
+
 	for _, tc := range allCurves() {
 		c := tc.curve
-		gx, gy, p := c.Params().Gx, c.Params().Gy, c.Params().P
-		one := big.NewInt(1)
+		n := c.params.N
+		base := basePoint(c)
 
-		testCases := []struct {
-			name string
-			x, y *big.Int
-			want bool
-		}{
-			{"base point", gx, gy, true},
-			{"negated base point", gx, new(big.Int).Sub(p, gy), true},
-			{"point at infinity", new(big.Int), new(big.Int), false},
-			{"y off by one", gx, new(big.Int).Add(gy, one), false},
-			{"x off by one", new(big.Int).Add(gx, one), gy, false},
-			{"x not reduced", new(big.Int).Add(gx, p), gy, false},
-			{"y not reduced", gx, new(big.Int).Add(gy, p), false},
-			{"x equal to p", p, gy, false},
-			{"negative x", new(big.Int).Neg(gx), gy, false},
-			{"negative y", gx, new(big.Int).Neg(gy), false},
+		if got, err := c.ScalarBaseMult([]byte{1}); err != nil || !bytes.Equal(got, base) {
+			t.Errorf("%s: 1*G = %X (%v), want G", tc.name, got, err)
 		}
-		for _, point := range testCases {
-			if got := c.IsOnCurve(point.x, point.y); got != point.want {
-				t.Errorf("%s: IsOnCurve(%s) = %t, want %t", tc.name, point.name, got, point.want)
+		if got, err := c.ScalarBaseMult(new(big.Int).Sub(n, big.NewInt(1)).Bytes()); err != nil || !bytes.Equal(got, negate(c, base)) {
+			t.Errorf("%s: (N-1)*G = %X (%v), want -G", tc.name, got, err)
+		}
+
+		aG, _ := c.ScalarBaseMult(a.Bytes())
+		bG, _ := c.ScalarBaseMult(b.Bytes())
+		product, _ := c.ScalarBaseMult(new(big.Int).Mul(a, b).Bytes())
+		if got, err := c.ScalarMult(aG, b.Bytes()); err != nil || !bytes.Equal(got, product) {
+			t.Errorf("%s: b*(a*G) = %X (%v), want (a*b)*G", tc.name, got, err)
+		}
+		if got, err := c.ScalarMult(bG, a.Bytes()); err != nil || !bytes.Equal(got, product) {
+			t.Errorf("%s: a*(b*G) = %X (%v), want (a*b)*G", tc.name, got, err)
+		}
+		if got, err := c.ScalarMult(base, a.Bytes()); err != nil || !bytes.Equal(got, aG) {
+			t.Errorf("%s: ScalarMult(G, a) = %X (%v), want a*G", tc.name, got, err)
+		}
+
+		// a scalar is taken modulo the group order, whatever its length
+		aPlusN := new(big.Int).Add(a, n)
+		long := new(big.Int).Lsh(n, 4096)
+		long.Add(long, a)
+		equivalent := map[string][]byte{
+			"a+N":                aPlusN.Bytes(),
+			"leading zero bytes": append([]byte{0, 0}, a.Bytes()...),
+			"a + N*2^4096":       long.Bytes(),
+		}
+		for name, k := range equivalent {
+			if got, err := c.ScalarBaseMult(k); err != nil || !bytes.Equal(got, aG) {
+				t.Errorf("%s: ScalarBaseMult(%s) = %X (%v), want a*G", tc.name, name, got, err)
+			}
+			if got, err := c.ScalarMult(base, k); err != nil || !bytes.Equal(got, aG) {
+				t.Errorf("%s: ScalarMult(G, %s) = %X (%v), want a*G", tc.name, name, got, err)
+			}
+		}
+
+		zero := map[string][]byte{
+			"nil":           nil,
+			"empty":         {},
+			"zero":          {0},
+			"zero bytes":    {0, 0, 0},
+			"N":             n.Bytes(),
+			"N with zeros":  append([]byte{0}, n.Bytes()...),
+			"a multiple of": new(big.Int).Lsh(n, 4096).Bytes(),
+		}
+		for name, k := range zero {
+			if got, err := c.ScalarBaseMult(k); got != nil || !errors.Is(err, errInfinity) {
+				t.Errorf("%s: ScalarBaseMult(%s) = %X (%v), want the point at infinity", tc.name, name, got, err)
+			}
+			if got, err := c.ScalarMult(aG, k); got != nil || !errors.Is(err, errInfinity) {
+				t.Errorf("%s: ScalarMult(%s) = %X (%v), want the point at infinity", tc.name, name, got, err)
 			}
 		}
 	}
 }
 
-// A point that is not on the curve must never produce a result: these methods have no error
-// to return, so the documented contract is a panic, as for the standard library's curves.
-func TestInvalidPointPanics(t *testing.T) {
+// The deprecated crypto/elliptic view and the checked operations share their arithmetic but
+// not their handling of scalars and points.
+func TestOperationsMatchElliptic(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range allCurves() {
 		c := tc.curve
-		gx, gy := c.Params().Gx, c.Params().Gy
-		badY := new(big.Int).Add(gy, big.NewInt(1))
+		legacy := c.Elliptic()
 
-		testCases := []struct {
-			name string
-			call func()
-		}{
-			{"Add (first)", func() { c.Add(gx, badY, gx, gy) }},
-			{"Add (second)", func() { c.Add(gx, gy, gx, badY) }},
-			{"Double", func() { c.Double(gx, badY) }},
-			{"ScalarMult", func() { c.ScalarMult(gx, badY, []byte{1}) }},
-			{"ScalarMult (not reduced)", func() { c.ScalarMult(new(big.Int).Add(gx, c.Params().P), gy, []byte{1}) }},
-		}
-		for _, op := range testCases {
-			func() {
-				defer func() {
-					if r := recover(); r != "primecurve: attempted operation on invalid point" {
-						t.Errorf("%s: %s recovered %v, want the invalid point panic", tc.name, op.name, r)
-					}
-				}()
-				op.call()
-			}()
+		for range 2 {
+			k1, k2 := make([]byte, c.size+1), make([]byte, c.size)
+			rand.Read(k1)
+			rand.Read(k2)
+
+			x1, y1 := legacy.ScalarBaseMult(k1)
+			p1, err := c.ScalarBaseMult(k1)
+			if err != nil || !bytes.Equal(p1, encodeXY(c, x1, y1)) {
+				t.Fatalf("%s: ScalarBaseMult(%X) = %X (%v), want (%X, %X)", tc.name, k1, p1, err, x1, y1)
+			}
+
+			x2, y2 := legacy.ScalarMult(x1, y1, k2)
+			p2, err := c.ScalarMult(p1, k2)
+			if err != nil || !bytes.Equal(p2, encodeXY(c, x2, y2)) {
+				t.Fatalf("%s: ScalarMult(%X) = %X (%v), want (%X, %X)", tc.name, k2, p2, err, x2, y2)
+			}
+
+			x3, y3 := legacy.Add(x1, y1, x2, y2)
+			if p3, err := c.Add(p1, p2); err != nil || !bytes.Equal(p3, encodeXY(c, x3, y3)) {
+				t.Fatalf("%s: Add = %X (%v), want (%X, %X)", tc.name, p3, err, x3, y3)
+			}
 		}
 	}
 }
 
-func TestResultsDoNotAliasParams(t *testing.T) {
+func TestResultsDoNotAliasInput(t *testing.T) {
 	for _, tc := range allCurves() {
 		c := tc.curve
-		wantX := new(big.Int).Set(c.Params().Gx)
+		base := basePoint(c)
+		want := bytes.Clone(base)
 
-		x, y := c.ScalarBaseMult([]byte{1})
-		x.SetInt64(7)
-		y.SetInt64(7)
-		x, y = c.Add(c.Params().Gx, c.Params().Gy, new(big.Int), new(big.Int))
-		x.SetInt64(7)
-		y.SetInt64(7)
+		for _, op := range []func() ([]byte, error){
+			func() ([]byte, error) { return c.ScalarBaseMult([]byte{1}) },
+			func() ([]byte, error) { return c.ScalarMult(base, []byte{1}) },
+		} {
+			got, err := op()
+			if err != nil {
+				t.Fatalf("%s: %s", tc.name, err)
+			}
+			clear(got)
+		}
 
-		if c.Params().Gx.Cmp(wantX) != 0 || !c.IsOnCurve(c.Params().Gx, c.Params().Gy) {
+		if again, err := c.ScalarBaseMult([]byte{1}); err != nil || !bytes.Equal(again, want) || !bytes.Equal(base, want) {
 			t.Errorf("%s: changing a result changed the base point", tc.name)
-		}
-	}
-}
-
-// gmrtd reaches these curves through crypto/elliptic and crypto/ecdsa.
-func TestStandardLibraryInterop(t *testing.T) {
-	for _, tc := range allCurves() {
-		c := tc.curve
-		size := (tc.bitSize + 7) / 8
-
-		priv1, x1, y1, err := elliptic.GenerateKey(c, rand.Reader)
-		if err != nil {
-			t.Fatalf("%s: GenerateKey error: %s", tc.name, err)
-		}
-		priv2, x2, y2, err := elliptic.GenerateKey(c, rand.Reader)
-		if err != nil {
-			t.Fatalf("%s: GenerateKey error: %s", tc.name, err)
-		}
-
-		encoded := elliptic.Marshal(c, x1, y1)
-		if len(encoded) != 1+2*size {
-			t.Errorf("%s: encoded point is %d bytes, want %d", tc.name, len(encoded), 1+2*size)
-		}
-		if x, y := elliptic.Unmarshal(c, encoded); x == nil || !samePoint(x, y, x1, y1) {
-			t.Errorf("%s: point does not survive Marshal and Unmarshal", tc.name)
-		}
-
-		offCurve := bytes.Clone(encoded)
-		offCurve[len(offCurve)-1] ^= 1
-		if x, _ := elliptic.Unmarshal(c, offCurve); x != nil {
-			t.Errorf("%s: Unmarshal accepted a point that is not on the curve", tc.name)
-		}
-		if x, _ := elliptic.Unmarshal(c, encoded[:len(encoded)-1]); x != nil {
-			t.Errorf("%s: Unmarshal accepted a truncated point", tc.name)
-		}
-
-		sx1, sy1 := c.ScalarMult(x2, y2, priv1)
-		sx2, sy2 := c.ScalarMult(x1, y1, priv2)
-		if isInfinity(sx1, sy1) || !samePoint(sx1, sy1, sx2, sy2) {
-			t.Errorf("%s: key agreement gives different points", tc.name)
-		}
-
-		key := &ecdsa.PrivateKey{PublicKey: ecdsa.PublicKey{Curve: c, X: x1, Y: y1}, D: new(big.Int).SetBytes(priv1)}
-		digest := sha256.Sum256([]byte(tc.name))
-		sig, err := ecdsa.SignASN1(rand.Reader, key, digest[:])
-		if err != nil {
-			t.Fatalf("%s: SignASN1 error: %s", tc.name, err)
-		}
-		if !ecdsa.VerifyASN1(&key.PublicKey, digest[:], sig) {
-			t.Errorf("%s: signature did not verify", tc.name)
-		}
-		if ecdsa.VerifyASN1(&ecdsa.PublicKey{Curve: c, X: x2, Y: y2}, digest[:], sig) {
-			t.Errorf("%s: signature verified under another key", tc.name)
 		}
 	}
 }

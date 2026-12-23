@@ -1,8 +1,6 @@
 package cms
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rsa"
 	"encoding/asn1"
 	"fmt"
@@ -17,7 +15,7 @@ import (
 var (
 	asn1DecodeSubjectPublicKeyInfoFn = Asn1decodeSubjectPublicKeyInfo
 	cryptoHashOidToAlgFn             = cryptoutils.CryptoHashOidToAlg
-	ecdsaVerifyASN1Fn                = ecdsa.VerifyASN1
+	ecdsaVerifyASN1Fn                = (*ecPublicKey).verifyASN1
 	rsaVerifyPKCS1v15Fn              = rsa.VerifyPKCS1v15
 	rsaVerifyPSSFn                   = rsa.VerifyPSS
 	getAlternativeCurvesFn           = getAlternativeCurves
@@ -102,7 +100,7 @@ func verifyECDSASignature(pubKeyInfo, digest, sig []byte) error {
 		return fmt.Errorf("[verifyECDSASignature] parseECDSASignature error: %w", err)
 	}
 
-	check := evaluateECDSASignatureRange(pub.Curve, r, s)
+	check := evaluateECDSASignatureRange(pub.curve, r, s)
 	logECDSARangeCheck(check, r, s)
 
 	validSig := ecdsaVerifyASN1Fn(pub, digest, sig)
@@ -163,23 +161,29 @@ func verifyRSAPSSSignature(pubKeyInfo []byte, digestAlg asn1.ObjectIdentifier, d
 	return nil
 }
 
-func decodeECDSAPublicKey(pubKeyInfo []byte) (*ecdsa.PublicKey, error) {
+// ecPublicKey is an EC public key: a point on one of the supported curves.
+type ecPublicKey struct {
+	curve *cryptoutils.Curve
+	point *cryptoutils.EcPoint
+}
+
+func (pub *ecPublicKey) verifyASN1(digest, sig []byte) bool {
+	return pub.curve.VerifyECDSAASN1(pub.point, digest, sig)
+}
+
+func decodeECDSAPublicKey(pubKeyInfo []byte) (*ecPublicKey, error) {
 	subPubKeyInfo, err := asn1DecodeSubjectPublicKeyInfoFn(pubKeyInfo)
 	if err != nil {
 		return nil, fmt.Errorf("[decodeECDSAPublicKey] asn1DecodeSubjectPublicKeyInfoFn error: %w", err)
 	}
 
-	// NB following code (EcCurveAndPubKey) will also try alternative curves, if specified curve is not valid for the public-key
-	ecCurve, ecPoint, err := subPubKeyInfo.EcCurveAndPubKey(true)
+	// NB following code (EcPubKey) will also try alternative curves, if specified curve is not valid for the public-key
+	ecCurve, ecPoint, err := subPubKeyInfo.EcPubKey(true)
 	if err != nil {
 		return nil, fmt.Errorf("[decodeECDSAPublicKey] EcCurveAndPubKey error: %w", err)
 	}
 
-	return &ecdsa.PublicKey{
-		Curve: *ecCurve,
-		X:     ecPoint.X,
-		Y:     ecPoint.Y,
-	}, nil
+	return &ecPublicKey{curve: ecCurve, point: ecPoint}, nil
 }
 
 func decodeRSAPublicKey(pubKeyInfo []byte) (*rsa.PublicKey, error) {
@@ -207,11 +211,11 @@ type ecdsaRangeCheck struct {
 	sOutOfRange bool
 }
 
-func evaluateECDSASignatureRange(curve elliptic.Curve, r, s *big.Int) ecdsaRangeCheck {
-	curveOrder := curve.Params().N
+func evaluateECDSASignatureRange(curve *cryptoutils.Curve, r, s *big.Int) ecdsaRangeCheck {
+	curveOrder := curve.Order()
 
 	return ecdsaRangeCheck{
-		curveName:   GetCurveName(curve),
+		curveName:   curve.Name(),
 		curveOrder:  curveOrder,
 		orderBits:   curveOrder.BitLen(),
 		rOutOfRange: r.Sign() <= 0 || r.Cmp(curveOrder) >= 0,
@@ -241,21 +245,10 @@ func logECDSARangeCheck(check ecdsaRangeCheck, r, s *big.Int) {
 	}
 }
 
-func logBadECDSASignature(pub *ecdsa.PublicKey, digest, sig []byte) {
-	var pubBytesX, pubBytesY []byte
-
-	if pub.X != nil {
-		pubBytesX = pub.X.Bytes()
-	}
-
-	if pub.Y != nil {
-		pubBytesY = pub.Y.Bytes()
-	}
-
+func logBadECDSASignature(pub *ecPublicKey, digest, sig []byte) {
 	slog.Info(
 		"VerifySignature (bad ECDSA signature)",
-		"pub.X", utils.BytesToHex(pubBytesX),
-		"pub.Y", utils.BytesToHex(pubBytesY),
+		"pub", pub.point,
 		"digest", utils.BytesToHex(digest),
 		"signature", utils.BytesToHex(sig),
 	)

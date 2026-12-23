@@ -22,7 +22,6 @@ import (
 	"math/big"
 	"slices"
 
-	"github.com/gmrtd/gmrtd/internal/primecurve"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/utils"
 )
@@ -46,6 +45,9 @@ type RandomBytesFn func(length int) []byte
 
 // KeyGeneratorEcFn generates an EC keypair on the given curve; it allows key generation to
 // be replaced (e.g. with fixed keys in tests). KeyGeneratorEc is the production implementation.
+//
+// Deprecated: it takes a curve of crypto/elliptic, whose arithmetic is deprecated. Use a
+// function of a *Curve, such as (*Curve).GenerateKey.
 type KeyGeneratorEcFn func(ec elliptic.Curve) EcKeypair
 
 // EcKeypair is an EC keypair: Pri is the big-endian private scalar and Pub the public point.
@@ -305,6 +307,8 @@ func RandomBytes(length int) []byte {
 
 // KeyGeneratorEc generates a random keypair on curve ec using crypto/rand. It panics if key
 // generation fails.
+//
+// Deprecated: use Curve.GenerateKey.
 func KeyGeneratorEc(ec elliptic.Curve) EcKeypair {
 	var err error
 	var out EcKeypair
@@ -325,12 +329,17 @@ func KeyGeneratorEc(ec elliptic.Curve) EcKeypair {
 
 // EncodeX962EcPoint encodes point in the uncompressed ANSI X9.62 form (0x04 || X || Y, each
 // coordinate padded to the field size), as returned by elliptic.Marshal.
+//
+// Deprecated: use Curve.EncodePoint, which returns an error for a point that is not on the
+// curve instead of panicking.
 func EncodeX962EcPoint(ec elliptic.Curve, point *EcPoint) []byte {
 	return elliptic.Marshal(ec, point.X, point.Y)
 }
 
 // DecodeX962EcPoint decodes an uncompressed ANSI X9.62 point (0x04 || X || Y) on curve ec.
 // It returns an error if data is malformed or the point is not on the curve.
+//
+// Deprecated: use Curve.DecodePoint.
 func DecodeX962EcPoint(ec elliptic.Curve, data []byte) (*EcPoint, error) {
 	x, y := elliptic.Unmarshal(ec, data)
 
@@ -345,6 +354,9 @@ func DecodeX962EcPoint(ec elliptic.Curve, data []byte) (*EcPoint, error) {
 // field-size octet string (FE2OS, BSI TR-03111 / ICAO 9303-11 §9.6). big.Int.Bytes drops
 // leading zero bytes, which would give a short secret, and so wrong session keys, whenever
 // the x-coordinate starts with a zero byte (about 1 in 256 key agreements).
+//
+// Deprecated: use Curve.SharedSecret, which returns an error for a public key that is not on
+// the curve instead of panicking.
 func EcDhSharedSecret(localPrivate []byte, remotePublic *EcPoint, ec elliptic.Curve) []byte {
 	shared := DoEcDh(localPrivate, remotePublic, ec)
 	return shared.X.FillBytes(make([]byte, (ec.Params().BitSize+7)/8))
@@ -354,6 +366,8 @@ func EcDhSharedSecret(localPrivate []byte, remotePublic *EcPoint, ec elliptic.Cu
 // curve's group order. Private keys and protocol scalars never are, and the generic curve
 // code takes time proportional to a scalar's length, so a long scalar from a chip or an
 // evidence file would only be a cheap way to stall the caller.
+//
+// Deprecated: use Curve.CheckScalarLen.
 func CheckScalarLen(ec elliptic.Curve, k []byte) error {
 	if maxLen := (ec.Params().N.BitLen() + 7) / 8; len(k) > maxLen {
 		return fmt.Errorf("[CheckScalarLen] scalar longer than the group order (len:%d, max:%d)", len(k), maxLen)
@@ -363,6 +377,9 @@ func CheckScalarLen(ec elliptic.Curve, k []byte) error {
 
 // DoEcDh returns the ECDH shared point: remotePublic multiplied by the big-endian scalar
 // localPrivate on curve ec. It does not validate remotePublic; see also EcDhSharedSecret.
+//
+// Deprecated: use Curve.ScalarMult, which returns an error for a point that is not on the
+// curve instead of panicking.
 func DoEcDh(localPrivate []byte, remotePublic *EcPoint, ec elliptic.Curve) *EcPoint {
 	var point EcPoint
 	point.X, point.Y = ec.ScalarMult(remotePublic.X, remotePublic.Y, localPrivate)
@@ -397,10 +414,22 @@ func RsaDecryptWithPublicKey(ciphertext []byte, publicKey RsaPublicKey) ([]byte,
 	return result, nil
 }
 
-// CryptoHashFromEcPubKey returns the hash matched to the size of pub's curve order: SHA-512
-// for 512 bits or more, SHA-384 for 384 or more, SHA-256 for 256 or more, otherwise SHA-224.
+// CryptoHashFromEcPubKey returns the hash matched to the size of pub's curve order, as
+// CryptoHashForCurve does.
+//
+// Deprecated: use CryptoHashForCurve. An ecdsa.PublicKey on a curve that the standard library
+// does not provide can only be built with fields that are deprecated.
 func CryptoHashFromEcPubKey(pub *ecdsa.PublicKey) crypto.Hash {
-	nbits := pub.Params().N.BitLen()
+	return cryptoHashForOrderBits(pub.Params().N.BitLen())
+}
+
+// CryptoHashForCurve returns the hash matched to the size of the curve's order: SHA-512 for
+// 512 bits or more, SHA-384 for 384 or more, SHA-256 for 256 or more, otherwise SHA-224.
+func CryptoHashForCurve(curve *Curve) crypto.Hash {
+	return cryptoHashForOrderBits(curve.OrderBits())
+}
+
+func cryptoHashForOrderBits(nbits int) crypto.Hash {
 	switch {
 	case nbits >= 512:
 		return crypto.SHA512
@@ -414,8 +443,17 @@ func CryptoHashFromEcPubKey(pub *ecdsa.PublicKey) crypto.Hash {
 	}
 }
 
-// CandidateAaHashes returns the hash algorithms permitted by ICAO 9303 for
-// ECDSA Active Authentication with the given public key, ordered by preference
+// CandidateAaHashes returns the hash algorithms permitted by ICAO 9303 for ECDSA Active
+// Authentication with the given public key, as CandidateAaHashesForCurve does.
+//
+// Deprecated: use CandidateAaHashesForCurve. An ecdsa.PublicKey on a curve that the standard
+// library does not provide can only be built with fields that are deprecated.
+func CandidateAaHashes(pub *ecdsa.PublicKey) []crypto.Hash {
+	return candidateAaHashes(pub.Params().N.BitLen())
+}
+
+// CandidateAaHashesForCurve returns the hash algorithms permitted by ICAO 9303 for
+// ECDSA Active Authentication with a key on the given curve, ordered by preference
 // (most likely first).
 //
 // ICAO 9303 (6.1.2.3) permits a hash whose output length is the same as, or
@@ -424,14 +462,16 @@ func CryptoHashFromEcPubKey(pub *ecdsa.PublicKey) crypto.Hash {
 // DG14's ActiveAuthenticationInfo; when that is absent (e.g. the Portuguese
 // Cartão de Cidadão, which carries no DG14) the verifier cannot know the hash
 // in advance and must try each permitted algorithm. The curve-matched default
-// (see CryptoHashFromEcPubKey) is returned first so the common case still
+// (see CryptoHashForCurve) is returned first so the common case still
 // verifies on the first attempt, followed by the remaining permitted hashes
 // from strongest to weakest.
-func CandidateAaHashes(pub *ecdsa.PublicKey) []crypto.Hash {
-	keyBits := pub.Params().N.BitLen()
+func CandidateAaHashesForCurve(curve *Curve) []crypto.Hash {
+	return candidateAaHashes(curve.OrderBits())
+}
 
+func candidateAaHashes(keyBits int) []crypto.Hash {
 	// curve-matched default first (preserves prior behaviour for the common case)
-	preferred := CryptoHashFromEcPubKey(pub)
+	preferred := cryptoHashForOrderBits(keyBits)
 	candidates := []crypto.Hash{preferred}
 
 	// then any other ICAO-permitted hash (output length <= key length),
@@ -451,6 +491,8 @@ func CandidateAaHashes(pub *ecdsa.PublicKey) []crypto.Hash {
 
 // EllipticP192 returns the curve NIST P-192 (secp192r1), which some documents use and the
 // standard library does not provide. Every call returns the same curve.
+//
+// Deprecated: use P192. The methods of an elliptic.Curve are deprecated.
 func EllipticP192() elliptic.Curve {
-	return primecurve.P192()
+	return P192().Elliptic()
 }

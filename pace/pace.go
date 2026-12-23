@@ -30,7 +30,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/des"
-	"crypto/elliptic"
 	"crypto/hmac"
 	"encoding/asn1"
 	"errors"
@@ -51,7 +50,7 @@ import (
 // Pace runs PACE against a chip over an NFC session, using the PACEInfos advertised in the
 // document's EF.CardAccess and an MRZi or CAN password. Create one with NewPace.
 type Pace struct {
-	keyGeneratorEc cryptoutils.KeyGeneratorEcFn
+	keyGeneratorEc func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error)
 	nfcSession     *iso7816.NfcSession
 	document       *document.Document
 	password       *password.Password
@@ -72,7 +71,7 @@ type paceCamEvidence struct {
 // to the chip; call DoPACE to run the protocol.
 func NewPace(nfc *iso7816.NfcSession, doc *document.Document, pass *password.Password) *Pace {
 	var pace Pace
-	pace.keyGeneratorEc = cryptoutils.KeyGeneratorEc
+	pace.keyGeneratorEc = (*cryptoutils.Curve).GenerateKey
 	pace.nfcSession = nfc
 	pace.document = doc
 	pace.password = pass
@@ -310,21 +309,21 @@ func (paceConfig *PaceConfig) decryptNonce(key, encryptedNonce []byte) ([]byte, 
 // ec: elliptic curve (domain parameters)
 //
 // A nonce that is zero modulo the group order is an error: the mapped generator would be H
-// alone, which doesn't depend on the password.
-func doGenericMappingEC(s []byte, H *cryptoutils.EcPoint, ec elliptic.Curve) (*cryptoutils.EcPoint, error) {
-	if new(big.Int).Mod(new(big.Int).SetBytes(s), ec.Params().N).Sign() == 0 {
-		return nil, fmt.Errorf("[doGenericMappingEC] nonce is zero modulo the group order")
+// alone, which doesn't depend on the password. So is a mapped generator at the point at
+// infinity (s*G = -H), which generates nothing.
+func doGenericMappingEC(s []byte, H *cryptoutils.EcPoint, ec *cryptoutils.Curve) (*cryptoutils.EcPoint, error) {
+	// s*G is the point at infinity, which is the one error here, only for such a nonce
+	sG, err := ec.ScalarBaseMult(s)
+	if err != nil {
+		return nil, fmt.Errorf("[doGenericMappingEC] nonce is zero modulo the group order: %w", err)
 	}
 
-	var sGx, sGy *big.Int
+	mapped, err := ec.Add(sG, H)
+	if err != nil {
+		return nil, fmt.Errorf("[doGenericMappingEC] %w", err)
+	}
 
-	sGx, sGy = ec.ScalarBaseMult(s)
-
-	var out cryptoutils.EcPoint
-
-	out.X, out.Y = ec.Add(sGx, sGy, H.X, H.Y)
-
-	return &out, nil
+	return mapped, nil
 }
 
 // dynamic authentication data - (TLV) 7C <tag> <data>
@@ -404,14 +403,20 @@ func (pace *Pace) doApduMseSetAT(paceConfig *PaceConfig, domainParams *DomainPar
 func (pace *Pace) mapNonceGmEcDh(domainParams *DomainParams, s []byte) (mapped_g *cryptoutils.EcPoint, pubMapIC *cryptoutils.EcPoint, termMapPri []byte, termMapPub []byte, err error) {
 
 	// generate terminal key (private/public)
-	var termKeypair cryptoutils.EcKeypair = pace.keyGeneratorEc(domainParams.ec)
+	termKeypair, err := pace.keyGeneratorEc(domainParams.ec)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
+	}
 
 	termMapPri = bytes.Clone(termKeypair.Pri)
-	termMapPub = cryptoutils.EncodeX962EcPoint(domainParams.ec, termKeypair.Pub)
+	termMapPub, err = domainParams.ec.EncodePoint(termKeypair.Pub)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
+	}
 
 	// do public-key exchange to get chip pub-key
 	{
-		reqData := encodeDynAuthData(0x81, cryptoutils.EncodeX962EcPoint(domainParams.ec, termKeypair.Pub))
+		reqData := encodeDynAuthData(0x81, termMapPub)
 
 		rApduBytes, err := pace.nfcSession.GeneralAuthenticate(true, reqData)
 		if err != nil {
@@ -422,7 +427,7 @@ func (pace *Pace) mapNonceGmEcDh(domainParams *DomainParams, s []byte) (mapped_g
 		if err != nil {
 			return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
 		}
-		pubMapIC, err = cryptoutils.DecodeX962EcPoint(domainParams.ec, dynAuthBytes)
+		pubMapIC, err = domainParams.ec.DecodePoint(dynAuthBytes)
 		if err != nil {
 			return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
 		}
@@ -438,7 +443,10 @@ func (pace *Pace) mapNonceGmEcDh(domainParams *DomainParams, s []byte) (mapped_g
 	//
 	// Shared Secret H
 	//
-	var termShared *cryptoutils.EcPoint = cryptoutils.DoEcDh(termKeypair.Pri, pubMapIC, domainParams.ec)
+	termShared, err := domainParams.ec.ScalarMult(pubMapIC, termKeypair.Pri)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("[mapNonceGmEcDh] %w", err)
+	}
 
 	//
 	// Mapped G
@@ -457,24 +465,31 @@ func (pace *Pace) keyAgreementGmEcDh(domainParams *DomainParams, G *cryptoutils.
 	//			- new keys for terminal
 	//			- exchange to get chip keys
 
-	slog.Debug("keyAgreementGmEcDh", "Gx", utils.BytesToHex(domainParams.ec.Params().Gx.Bytes()), "Gy", utils.BytesToHex(domainParams.ec.Params().Gy.Bytes()))
+	slog.Debug("keyAgreementGmEcDh", "curve", domainParams.ec.Name())
 
 	// generate key based on domain-params
 	// NB ignore public-key as we'll generate later using the mapped generator (Gx/y)
 	{
-		tmpTermKeypair := pace.keyGeneratorEc(domainParams.ec)
+		tmpTermKeypair, err := pace.keyGeneratorEc(domainParams.ec)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] %w", err)
+		}
 		termKeypair = &tmpTermKeypair
 	}
-	termKeypair.Pub = new(cryptoutils.EcPoint) // reset public-key
 
 	// generate the public-key, using the mapped generator (Gxy)
-	termKeypair.Pub.X, termKeypair.Pub.Y = domainParams.ec.ScalarMult(G.X, G.Y, termKeypair.Pri)
+	termPub, errPub := domainParams.ec.ScalarMult(G, termKeypair.Pri)
+	termPubBytes, errEncode := domainParams.ec.EncodePoint(termPub)
+	if err = errors.Join(errPub, errEncode); err != nil {
+		return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] %w", err)
+	}
+	termKeypair.Pub = termPub
 
 	slog.Debug("keyAgreementGmEcDh", "termKeypair", termKeypair.String())
 
 	// exchange terminal public-key with chip and get chip's public-key
 	{
-		reqData := encodeDynAuthData(0x83, cryptoutils.EncodeX962EcPoint(domainParams.ec, termKeypair.Pub))
+		reqData := encodeDynAuthData(0x83, termPubBytes)
 
 		rApduBytes, err := pace.nfcSession.GeneralAuthenticate(true, reqData)
 		if err != nil {
@@ -485,7 +500,7 @@ func (pace *Pace) keyAgreementGmEcDh(domainParams *DomainParams, G *cryptoutils.
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] %w", err)
 		}
-		chipPub, err = cryptoutils.DecodeX962EcPoint(domainParams.ec, dynAuthBytes)
+		chipPub, err = domainParams.ec.DecodePoint(dynAuthBytes)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] %w", err)
 		}
@@ -497,10 +512,10 @@ func (pace *Pace) keyAgreementGmEcDh(domainParams *DomainParams, G *cryptoutils.
 		return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] terminal and chip public-keys must not be the same (Term:%s) (Chip:%s)", termKeypair.Pub.String(), chipPub.String())
 	}
 
-	{
-		// NB secret is just based on 'x', encoded at field size
-		sharedSecret = cryptoutils.EcDhSharedSecret(termKeypair.Pri, chipPub, domainParams.ec)
-
+	// NB secret is just based on 'x', encoded at field size
+	sharedSecret, err = domainParams.ec.SharedSecret(termKeypair.Pri, chipPub)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("[keyAgreementGmEcDh] %w", err)
 	}
 
 	return sharedSecret, termKeypair, chipPub, nil
@@ -605,7 +620,7 @@ func icPubKeyECForCAM(domainParams *DomainParams, cardSecurity *document.CardSec
 		}
 
 		var tmpKey []byte = subjectPubKeyInfo.SubjectPublicKey.Bytes
-		point, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, tmpKey)
+		point, err := domainParams.ec.DecodePoint(tmpKey)
 		if err != nil {
 			return nil, fmt.Errorf("[icPubKeyECForCAM] %w", err)
 		}
@@ -671,7 +686,7 @@ func (pace *Pace) doCamEcdh(paceConfig *PaceConfig, domainParams *DomainParams, 
 	if err != nil {
 		return fmt.Errorf("[doCamEcdh] %w", err)
 	}
-	if err = cryptoutils.CheckScalarLen(domainParams.ec, caIC); err != nil {
+	if err = domainParams.ec.CheckScalarLen(caIC); err != nil {
 		return fmt.Errorf("[doCamEcdh] CA_IC: %w", err)
 	}
 
@@ -690,7 +705,10 @@ func (pace *Pace) doCamEcdh(paceConfig *PaceConfig, domainParams *DomainParams, 
 		return fmt.Errorf("[doCamEcdh] icPubKeyECForCAM error: %w", err)
 	}
 
-	var KA *cryptoutils.EcPoint = cryptoutils.DoEcDh(caIC, pkIC, domainParams.ec)
+	KA, err := domainParams.ec.ScalarMult(pkIC, caIC)
+	if err != nil {
+		return fmt.Errorf("[doCamEcdh] PACE CAM verification failed: %w", err)
+	}
 	slog.Debug("doCamEcdh", "KA", KA.String())
 
 	// Verify that PKMAP,IC = KA(CAIC, PKIC, DIC).
@@ -757,6 +775,21 @@ func (pace *Pace) loadCardSecurityFile() error {
 	return nil
 }
 
+// withKeys returns the evidence with the public keys added in their encoded form.
+func (evidence *paceCamEvidence) withKeys(ec *cryptoutils.Curve, chipMapPub, termKaPub, chipKaPub *cryptoutils.EcPoint) (*paceCamEvidence, error) {
+	var err error
+	if evidence.chipMapPub, err = ec.EncodePoint(chipMapPub); err != nil {
+		return nil, fmt.Errorf("[paceCamEvidence.withKeys] chip mapping public-key: %w", err)
+	}
+	if evidence.termKaPub, err = ec.EncodePoint(termKaPub); err != nil {
+		return nil, fmt.Errorf("[paceCamEvidence.withKeys] terminal public-key: %w", err)
+	}
+	if evidence.chipKaPub, err = ec.EncodePoint(chipKaPub); err != nil {
+		return nil, fmt.Errorf("[paceCamEvidence.withKeys] chip public-key: %w", err)
+	}
+	return evidence, nil
+}
+
 func (pace *Pace) doGenericMappingGmCam(paceConfig *PaceConfig, domainParams *DomainParams, s []byte) (evidence *paceCamEvidence, err error) {
 	switch domainParams.isECDH {
 	case true: // ECDH
@@ -803,12 +836,10 @@ func (pace *Pace) doGenericMappingGmCam(paceConfig *PaceConfig, domainParams *Do
 				nonce:      bytes.Clone(s),
 				termMapPri: termMapPri,
 				termMapPub: termMapPub,
-				chipMapPub: cryptoutils.EncodeX962EcPoint(domainParams.ec, pubMapIC),
 				termKaPri:  bytes.Clone(kaTermKeypair.Pri),
-				termKaPub:  cryptoutils.EncodeX962EcPoint(domainParams.ec, kaTermKeypair.Pub),
-				chipKaPub:  cryptoutils.EncodeX962EcPoint(domainParams.ec, kaChipPub),
 				ecadIC:     bytes.Clone(ecadIC),
 			}
+			return evidence.withKeys(domainParams.ec, pubMapIC, kaTermKeypair.Pub, kaChipPub)
 		}
 	case false: // DH
 		return nil, fmt.Errorf("[doGenericMappingGmCam] PACE GM (DH) NOT IMPLEMENTED")
@@ -944,6 +975,79 @@ func (pace *Pace) doMapping(paceConfig *PaceConfig, domainParams *DomainParams, 
 	}
 }
 
+// rederiveKeyAgreement follows the terminal's side of the mapping and of the key agreement
+// from the evidence (steps 1 to 5 of VerifyEvidence). It returns the chip's mapping public
+// key and the key-agreement shared secret.
+func rederiveKeyAgreement(ec *cryptoutils.Curve, evidence *document.PaceCamEvidence) (chipMapPub *cryptoutils.EcPoint, sharedSecret []byte, err error) {
+	if err = ec.CheckScalarLen(evidence.TermMapPri); err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermMapPri: %w", err)
+	}
+	if err = ec.CheckScalarLen(evidence.TermKaPri); err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermKaPri: %w", err)
+	}
+
+	chipMapPub, err = ec.DecodePoint(evidence.ChipMapPub)
+	if err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] DecodePoint(ChipMapPub) error: %w", err)
+	}
+
+	chipKaPub, err := ec.DecodePoint(evidence.ChipKaPub)
+	if err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] DecodePoint(ChipKaPub) error: %w", err)
+	}
+
+	// re-derive terminal mapping public key and the mapping shared secret from TermMapPri
+	termMapPub, errPub := ec.ScalarBaseMult(evidence.TermMapPri)
+	H, errShared := ec.ScalarMult(chipMapPub, evidence.TermMapPri)
+	if err = errors.Join(errPub, errShared); err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermMapPri: %w", err)
+	}
+
+	// verify that the stored TermMapPub is the re-derived one
+	storedTermMapPub, err := ec.DecodePoint(evidence.TermMapPub)
+	if err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] DecodePoint(TermMapPub) error: %w", err)
+	}
+	if !termMapPub.Equal(*storedTermMapPub) {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermMapPub is inconsistent with TermMapPri")
+	}
+
+	// ICAO 9303-11 §4.4.1 — terminal and chip mapping public keys must not be the same
+	if termMapPub.Equal(*chipMapPub) {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] terminal and chip mapping public keys must not be the same")
+	}
+
+	// re-derive the mapped generator
+	G, err := doGenericMappingEC(evidence.Nonce, H, ec)
+	if err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] %w", err)
+	}
+
+	// re-derive terminal KA public key using the mapped generator (mirrors keyAgreementGmEcDh)
+	// and the key-agreement shared secret from TermKaPri
+	termKaPub, errPub := ec.ScalarMult(G, evidence.TermKaPri)
+	sharedSecret, errShared = ec.SharedSecret(evidence.TermKaPri, chipKaPub)
+	if err = errors.Join(errPub, errShared); err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermKaPri: %w", err)
+	}
+
+	// verify that the stored TermKaPub is consistent with TermKaPri and the mapped generator
+	storedTermKaPub, err := ec.DecodePoint(evidence.TermKaPub)
+	if err != nil {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] DecodePoint(TermKaPub) error: %w", err)
+	}
+	if !termKaPub.Equal(*storedTermKaPub) {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] TermKaPub is inconsistent with TermKaPri and the mapped generator")
+	}
+
+	// ICAO 9303-11 §4.4.1 — terminal and chip KA public keys must not be the same
+	if termKaPub.Equal(*chipKaPub) {
+		return nil, nil, fmt.Errorf("[VerifyEvidence] terminal and chip KA public keys must not be the same")
+	}
+
+	return chipMapPub, sharedSecret, nil
+}
+
 // maxEvidenceFieldLen bounds each untrusted evidence field accepted by VerifyEvidence.
 const maxEvidenceFieldLen = 1024
 
@@ -1031,67 +1135,14 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 	if err = checkNonceLen(evidence.Nonce, paceConfig.blockSize()); err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] Nonce: %w", err)
 	}
-	if err = cryptoutils.CheckScalarLen(domainParams.ec, evidence.TermMapPri); err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] TermMapPri: %w", err)
-	}
-	if err = cryptoutils.CheckScalarLen(domainParams.ec, evidence.TermKaPri); err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] TermKaPri: %w", err)
-	}
 
-	chipMapPub, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, evidence.ChipMapPub)
+	ec := domainParams.ec
+	chipMapPub, sharedSecret, err := rederiveKeyAgreement(ec, evidence)
 	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] DecodeX962EcPoint(ChipMapPub) error: %w", err)
+		return nil, err
 	}
 
-	chipKaPub, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, evidence.ChipKaPub)
-	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] DecodeX962EcPoint(ChipKaPub) error: %w", err)
-	}
-
-	// re-derive terminal mapping public key from TermMapPri and verify it matches the stored value
-	var termMapPub cryptoutils.EcPoint
-	termMapPub.X, termMapPub.Y = domainParams.ec.ScalarBaseMult(evidence.TermMapPri)
-
-	storedTermMapPub, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, evidence.TermMapPub)
-	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] DecodeX962EcPoint(TermMapPub) error: %w", err)
-	}
-	if !termMapPub.Equal(*storedTermMapPub) {
-		return nil, fmt.Errorf("[VerifyEvidence] TermMapPub is inconsistent with TermMapPri")
-	}
-
-	// ICAO 9303-11 §4.4.1 — terminal and chip mapping public keys must not be the same
-	if termMapPub.Equal(*chipMapPub) {
-		return nil, fmt.Errorf("[VerifyEvidence] terminal and chip mapping public keys must not be the same")
-	}
-
-	// re-derive mapping shared secret and mapped generator
-	H := cryptoutils.DoEcDh(evidence.TermMapPri, chipMapPub, domainParams.ec)
-	G, err := doGenericMappingEC(evidence.Nonce, H, domainParams.ec)
-	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] %w", err)
-	}
-
-	// re-derive terminal KA public key using the mapped generator (mirrors keyAgreementGmEcDh)
-	var termKaPub cryptoutils.EcPoint
-	termKaPub.X, termKaPub.Y = domainParams.ec.ScalarMult(G.X, G.Y, evidence.TermKaPri)
-
-	// verify that the stored TermKaPub is consistent with TermKaPri and the mapped generator
-	storedTermKaPub, err := cryptoutils.DecodeX962EcPoint(domainParams.ec, evidence.TermKaPub)
-	if err != nil {
-		return nil, fmt.Errorf("[VerifyEvidence] DecodeX962EcPoint(TermKaPub) error: %w", err)
-	}
-	if !termKaPub.Equal(*storedTermKaPub) {
-		return nil, fmt.Errorf("[VerifyEvidence] TermKaPub is inconsistent with TermKaPri and the mapped generator")
-	}
-
-	// ICAO 9303-11 §4.4.1 — terminal and chip KA public keys must not be the same
-	if termKaPub.Equal(*chipKaPub) {
-		return nil, fmt.Errorf("[VerifyEvidence] terminal and chip KA public keys must not be the same")
-	}
-
-	// re-derive key-agreement shared secret and session keys
-	sharedSecret := cryptoutils.EcDhSharedSecret(evidence.TermKaPri, chipKaPub, domainParams.ec)
+	// re-derive session keys
 	ksEnc := cryptoutils.KDF(sharedSecret, cryptoutils.KDF_COUNTER_KSENC, paceConfig.cipher, paceConfig.keyLengthBits)
 
 	// decrypt EcadIC to recover caIC
@@ -1099,7 +1150,7 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 	if err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] %w", err)
 	}
-	if err = cryptoutils.CheckScalarLen(domainParams.ec, caIC); err != nil {
+	if err = ec.CheckScalarLen(caIC); err != nil {
 		return nil, fmt.Errorf("[VerifyEvidence] CA_IC: %w", err)
 	}
 
@@ -1110,7 +1161,10 @@ func VerifyEvidence(doc *document.Document, evidence *document.PaceCamEvidence) 
 	}
 
 	// verify KA(caIC, pkIC, ec) == chipMapPub
-	KA := cryptoutils.DoEcDh(caIC, pkIC, domainParams.ec)
+	KA, err := ec.ScalarMult(pkIC, caIC)
+	if err != nil {
+		return nil, fmt.Errorf("[VerifyEvidence] PACE CAM verification failed: %w", err)
+	}
 	if !KA.Equal(*chipMapPub) {
 		return nil, fmt.Errorf("[VerifyEvidence] PACE CAM verification failed")
 	}

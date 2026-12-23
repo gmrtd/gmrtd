@@ -1,10 +1,10 @@
 // Package primecurve implements the prime-field elliptic curves that gmrtd needs and the Go
 // standard library does not provide: the Brainpool curves of RFC 5639 and NIST P-192.
 //
-// The curves implement elliptic.Curve, so they work with crypto/ecdsa and with the encoding
-// functions of crypto/elliptic. As in the standard library, (0, 0) stands for the point at
-// infinity, and Add, Double and ScalarMult panic when given any other point that is not on
-// the curve: decode untrusted points with elliptic.Unmarshal, which checks them, first.
+// A Curve works on points in the uncompressed encoding of SEC 1 (0x04 || X || Y, each
+// coordinate as long as the field). Every operation checks that its input is a point on the
+// curve, and returns an error if it is not or if the result is the point at infinity, which
+// has no such encoding.
 //
 // The arithmetic uses math/big and is not constant-time. gmrtd only verifies signatures on
 // these curves and only uses private keys that are generated for a single session.
@@ -12,18 +12,24 @@ package primecurve
 
 import (
 	"crypto/elliptic"
+	"errors"
 	"math/big"
 )
 
-// curve is the short Weierstrass curve y² = x³ + ax + b over the prime field of params.P.
+var (
+	errEncoding   = errors.New("primecurve: not an uncompressed point of the curve's length")
+	errNotOnCurve = errors.New("primecurve: point is not on the curve")
+	errInfinity   = errors.New("primecurve: result is the point at infinity")
+)
+
+// Curve is the short Weierstrass curve y² = x³ + ax + b over the prime field of params.P.
 // elliptic.CurveParams has no field for a, as its own arithmetic assumes a = -3, which does
 // not hold for the Brainpool curves.
-type curve struct {
+type Curve struct {
 	params *elliptic.CurveParams
 	a      *big.Int
+	size   int
 }
-
-var _ elliptic.Curve = (*curve)(nil)
 
 // point is a point in Jacobian coordinates: the affine point (x/z², y/z³), or the point at
 // infinity when z is zero.
@@ -37,9 +43,9 @@ func infinity() point {
 
 // newCurve builds a curve from hexadecimal parameters. It panics if one is malformed, which
 // only a mistake in this package's own constants can cause.
-func newCurve(name, p, a, b, gx, gy, n string) *curve {
+func newCurve(name, p, a, b, gx, gy, n string) *Curve {
 	prime := mustHex(p)
-	return &curve{
+	return &Curve{
 		params: &elliptic.CurveParams{
 			Name:    name,
 			BitSize: prime.BitLen(),
@@ -49,7 +55,8 @@ func newCurve(name, p, a, b, gx, gy, n string) *curve {
 			Gx:      mustHex(gx),
 			Gy:      mustHex(gy),
 		},
-		a: mustHex(a),
+		a:    mustHex(a),
+		size: (prime.BitLen() + 7) / 8,
 	}
 }
 
@@ -63,12 +70,12 @@ func mustHex(s string) *big.Int {
 
 // The field operations take and return values in the range [0, p), which lets addition and
 // subtraction correct their result with a comparison instead of a division.
-func (c *curve) mulMod(a, b *big.Int) *big.Int {
+func (c *Curve) mulMod(a, b *big.Int) *big.Int {
 	r := new(big.Int).Mul(a, b)
 	return r.Mod(r, c.params.P)
 }
 
-func (c *curve) addMod(a, b *big.Int) *big.Int {
+func (c *Curve) addMod(a, b *big.Int) *big.Int {
 	r := new(big.Int).Add(a, b)
 	if r.Cmp(c.params.P) >= 0 {
 		r.Sub(r, c.params.P)
@@ -76,7 +83,7 @@ func (c *curve) addMod(a, b *big.Int) *big.Int {
 	return r
 }
 
-func (c *curve) subMod(a, b *big.Int) *big.Int {
+func (c *Curve) subMod(a, b *big.Int) *big.Int {
 	r := new(big.Int).Sub(a, b)
 	if r.Sign() < 0 {
 		r.Add(r, c.params.P)
@@ -84,14 +91,9 @@ func (c *curve) subMod(a, b *big.Int) *big.Int {
 	return r
 }
 
-// Params returns the curve's parameters. Its methods must not be used: they assume a = -3.
-func (c *curve) Params() *elliptic.CurveParams {
-	return c.params
-}
-
-// IsOnCurve reports whether (x, y) is a point on the curve with both coordinates in the
-// range [0, p). It is false for (0, 0), the point at infinity.
-func (c *curve) IsOnCurve(x, y *big.Int) bool {
+// isOnCurve reports whether (x, y) is a point on the curve with both coordinates in the
+// range [0, p). It is false for (0, 0), which crypto/elliptic uses for the point at infinity.
+func (c *Curve) isOnCurve(x, y *big.Int) bool {
 	p := c.params.P
 	if x.Sign() < 0 || x.Cmp(p) >= 0 || y.Sign() < 0 || y.Cmp(p) >= 0 {
 		return false
@@ -103,20 +105,11 @@ func (c *curve) IsOnCurve(x, y *big.Int) bool {
 	return c.mulMod(y, y).Cmp(rhs) == 0
 }
 
-// jacobian converts an affine point for arithmetic. It panics if the point is neither on the
-// curve nor (0, 0): the formulas below give meaningless results for any other input, and a
-// caller that got one from a chip without checking it must not get a shared secret back.
-func (c *curve) jacobian(x, y *big.Int) point {
-	if x.Sign() == 0 && y.Sign() == 0 {
-		return infinity()
-	}
-	if !c.IsOnCurve(x, y) {
-		panic("primecurve: attempted operation on invalid point")
-	}
-	return point{x, y, big.NewInt(1)}
+func (c *Curve) generator() point {
+	return point{c.params.Gx, c.params.Gy, big.NewInt(1)}
 }
 
-func (c *curve) affine(pt point) (x, y *big.Int) {
+func (c *Curve) affine(pt point) (x, y *big.Int) {
 	if pt.z.Sign() == 0 {
 		return new(big.Int), new(big.Int)
 	}
@@ -129,7 +122,7 @@ func (c *curve) affine(pt point) (x, y *big.Int) {
 
 // double uses the formulas "dbl-2007-bl" of the Explicit-Formulas Database, which hold for
 // any a. They also map the point at infinity to itself.
-func (c *curve) double(pt point) point {
+func (c *Curve) double(pt point) point {
 	xx := c.mulMod(pt.x, pt.x)
 	yy := c.mulMod(pt.y, pt.y)
 	yyyy := c.mulMod(yy, yy)
@@ -157,7 +150,7 @@ func (c *curve) double(pt point) point {
 
 // add uses the formulas "add-2007-bl" of the Explicit-Formulas Database. They do not cover
 // the point at infinity, equal points or opposite points, which are handled first.
-func (c *curve) add(p1, p2 point) point {
+func (c *Curve) add(p1, p2 point) point {
 	if p1.z.Sign() == 0 {
 		return p2
 	}
@@ -198,7 +191,7 @@ func (c *curve) add(p1, p2 point) point {
 	return point{x3, y3, z3}
 }
 
-func (c *curve) scalarMult(base point, k []byte) point {
+func (c *Curve) scalarMult(base point, k []byte) point {
 	acc := infinity()
 	for _, b := range k {
 		for bit := 7; bit >= 0; bit-- {
@@ -211,23 +204,79 @@ func (c *curve) scalarMult(base point, k []byte) point {
 	return acc
 }
 
-// Add returns the sum of (x1, y1) and (x2, y2).
-func (c *curve) Add(x1, y1, x2, y2 *big.Int) (x, y *big.Int) {
-	return c.affine(c.add(c.jacobian(x1, y1), c.jacobian(x2, y2)))
+// reduce bounds the cost of a multiplication, which grows with the scalar's length: a scalar
+// longer than the group order is replaced by its value modulo the order.
+func (c *Curve) reduce(k []byte) []byte {
+	if len(k) <= (c.params.N.BitLen()+7)/8 {
+		return k
+	}
+	v := new(big.Int).SetBytes(k)
+	return v.Mod(v, c.params.N).Bytes()
 }
 
-// Double returns 2*(x1, y1).
-func (c *curve) Double(x1, y1 *big.Int) (x, y *big.Int) {
-	return c.affine(c.double(c.jacobian(x1, y1)))
+func (c *Curve) decode(p []byte) (point, error) {
+	if len(p) != 1+2*c.size || p[0] != 4 {
+		return point{}, errEncoding
+	}
+
+	x := new(big.Int).SetBytes(p[1 : 1+c.size])
+	y := new(big.Int).SetBytes(p[1+c.size:])
+	if !c.isOnCurve(x, y) {
+		return point{}, errNotOnCurve
+	}
+
+	return point{x, y, big.NewInt(1)}, nil
 }
 
-// ScalarMult returns k*(x1, y1), where k is an integer in big-endian form of any length.
-func (c *curve) ScalarMult(x1, y1 *big.Int, k []byte) (x, y *big.Int) {
-	return c.affine(c.scalarMult(c.jacobian(x1, y1), k))
+func (c *Curve) encode(pt point) ([]byte, error) {
+	if pt.z.Sign() == 0 {
+		return nil, errInfinity
+	}
+
+	x, y := c.affine(pt)
+	out := make([]byte, 1+2*c.size)
+	out[0] = 4
+	x.FillBytes(out[1 : 1+c.size])
+	y.FillBytes(out[1+c.size:])
+
+	return out, nil
+}
+
+// Name returns the curve's name, such as BrainpoolP256r1 or P-192.
+func (c *Curve) Name() string {
+	return c.params.Name
+}
+
+// Validate returns an error unless p is the uncompressed encoding of a point on the curve.
+func (c *Curve) Validate(p []byte) error {
+	_, err := c.decode(p)
+	return err
+}
+
+// Add returns the sum of the points p and q.
+func (c *Curve) Add(p, q []byte) ([]byte, error) {
+	p1, err := c.decode(p)
+	if err != nil {
+		return nil, err
+	}
+	p2, err := c.decode(q)
+	if err != nil {
+		return nil, err
+	}
+	return c.encode(c.add(p1, p2))
+}
+
+// ScalarMult returns k*p, where k is an integer in big-endian form of any length.
+func (c *Curve) ScalarMult(p, k []byte) ([]byte, error) {
+	base, err := c.decode(p)
+	if err != nil {
+		return nil, err
+	}
+	return c.encode(c.scalarMult(base, c.reduce(k)))
 }
 
 // ScalarBaseMult returns k*G, where G is the curve's base point and k is an integer in
 // big-endian form of any length.
-func (c *curve) ScalarBaseMult(k []byte) (x, y *big.Int) {
-	return c.affine(c.scalarMult(point{c.params.Gx, c.params.Gy, big.NewInt(1)}, k))
+func (c *Curve) ScalarBaseMult(k []byte) ([]byte, error) {
+	return c.encode(c.scalarMult(c.generator(), c.reduce(k)))
 }

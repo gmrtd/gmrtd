@@ -9,7 +9,7 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/gmrtd/gmrtd/internal/primecurve"
+	"github.com/gmrtd/gmrtd/cryptoutils"
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/utils"
 )
@@ -215,21 +215,24 @@ func buildPublicKeyDER(t *testing.T, curveOID asn1.ObjectIdentifier, x, y []byte
 func TestVerifySignatureOutOfRangeTriesOnlyKeyCurve(t *testing.T) {
 	testCases := []struct {
 		name     string
-		curve    elliptic.Curve
+		curve    *cryptoutils.Curve
 		curveOid asn1.ObjectIdentifier
 	}{
-		{name: "P-224", curve: elliptic.P224(), curveOid: oid.OidSecp224r1},
-		{name: "brainpoolP192r1", curve: primecurve.BrainpoolP192r1(), curveOid: oid.OidBrainpoolP192r1},
+		{name: "P-224", curve: cryptoutils.P224(), curveOid: oid.OidSecp224r1},
+		{name: "brainpoolP192r1", curve: cryptoutils.BrainpoolP192r1(), curveOid: oid.OidBrainpoolP192r1},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			params := tc.curve.Params()
-			byteLen := (params.BitSize + 7) / 8
-			key := buildPublicKeyDER(t, tc.curveOid, params.Gx.FillBytes(make([]byte, byteLen)), params.Gy.FillBytes(make([]byte, byteLen)))
+			base, err := tc.curve.ScalarBaseMult([]byte{1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			byteLen := (tc.curve.Prime().BitLen() + 7) / 8
+			key := buildPublicKeyDER(t, tc.curveOid, base.X.FillBytes(make([]byte, byteLen)), base.Y.FillBytes(make([]byte, byteLen)))
 			// R at the order is out of range for the key's curve, but in range for the larger
 			// order of the other curve of the same size.
-			sig, err := asn1.Marshal(struct{ R, S *big.Int }{params.N, big.NewInt(1)})
+			sig, err := asn1.Marshal(struct{ R, S *big.Int }{tc.curve.Order(), big.NewInt(1)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -237,10 +240,10 @@ func TestVerifySignatureOutOfRangeTriesOnlyKeyCurve(t *testing.T) {
 			verify := ecdsaVerifyASN1Fn
 			t.Cleanup(func() { ecdsaVerifyASN1Fn = verify })
 			var attempts int
-			ecdsaVerifyASN1Fn = func(pub *ecdsa.PublicKey, digest, sig []byte) bool {
+			ecdsaVerifyASN1Fn = func(pub *ecPublicKey, digest, sig []byte) bool {
 				attempts++
-				if pub.Curve.Params().N.Cmp(params.N) != 0 {
-					t.Fatalf("attempted verification on another curve (%s)", GetCurveName(pub.Curve))
+				if pub.curve != tc.curve {
+					t.Fatalf("attempted verification on another curve (%s)", pub.curve)
 				}
 				return verify(pub, digest, sig)
 			}
