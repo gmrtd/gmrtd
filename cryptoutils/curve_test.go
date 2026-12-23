@@ -102,13 +102,14 @@ func TestCurvesAreSingletons(t *testing.T) {
 
 	seen := map[*Curve]bool{}
 	for i, constructor := range constructors {
-		if constructor() != constructor() {
+		first, second := constructor(), constructor()
+		if first != second {
 			t.Errorf("constructor %d returned two different curves", i)
 		}
-		if seen[constructor()] {
+		if seen[first] {
 			t.Errorf("constructor %d returned another constructor's curve", i)
 		}
-		seen[constructor()] = true
+		seen[first] = true
 	}
 }
 

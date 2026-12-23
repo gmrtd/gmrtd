@@ -20,10 +20,11 @@ func samePoint(x1, y1, x2, y2 *big.Int) bool {
 
 func TestEllipticIsStable(t *testing.T) {
 	for _, tc := range allCurves() {
-		if tc.curve.Elliptic() != tc.curve.Elliptic() {
+		first, second := tc.curve.Elliptic(), tc.curve.Elliptic()
+		if first != second {
 			t.Errorf("%s: Elliptic returned two different curves", tc.name)
 		}
-		if got := tc.curve.Elliptic().Params().Name; got != tc.name {
+		if got := first.Params().Name; got != tc.name {
 			t.Errorf("%s: Params().Name = %q", tc.name, got)
 		}
 	}
