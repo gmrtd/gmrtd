@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/gmrtd/gmrtd/compare/v1.12.1...v1.13.0) (2026-12-23)
+
+
+### Features
+
+* add cryptoutils.Curve and move off the deprecated crypto/elliptic API ([#674](https://github.com/gmrtd/gmrtd/issues/674)) ([4602562](https://github.com/gmrtd/gmrtd/commit/4602562b382e5f56cac3a949810baaf276ff58ce))
+
 ## [1.12.1](https://github.com/gmrtd/gmrtd/compare/v1.12.0...v1.12.1) (2026-12-23)
 
 
