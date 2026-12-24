@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/gmrtd/gmrtd/compare/v1.13.0...v1.14.0) (2026-12-24)
+
+
+### Features
+
+* **activeauth:** use the hash declared in DG14 for ECDSA ([#679](https://github.com/gmrtd/gmrtd/issues/679)) ([fdbfe05](https://github.com/gmrtd/gmrtd/commit/fdbfe05d83b143521a7f1644486ae4210689e6b7))
+
 ## [1.13.0](https://github.com/gmrtd/gmrtd/compare/v1.12.1...v1.13.0) (2026-12-23)
 
 
