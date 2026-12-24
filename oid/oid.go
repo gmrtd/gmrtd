@@ -20,8 +20,6 @@ import (
 // 9.2.9 Terminal Authentication Object Identifiers
 // 9.2.10 EFDIRInfo
 
-// TODO - missing sig alg: 0.4.0.127.0.7.1.1.4.1.5
-
 // BSI (bsi-de, 0.4.0.127.0.7) arcs under which the BSI TR-03110 / ICAO Doc 9303
 // algorithm and protocol identifiers below are defined.
 var (
@@ -118,6 +116,18 @@ var (
 	OidEcdsaWithSHA256 = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
 	OidEcdsaWithSHA384 = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 3}
 	OidEcdsaWithSHA512 = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 4}
+)
+
+// BSI TR-03111 plain-format ECDSA signature algorithms (ecdsa-plain-signatures), in which
+// the signature is r || s rather than a DER SEQUENCE. DG14's ActiveAuthenticationInfo
+// names one of these.
+var (
+	OidEcdsaPlainSHA1      = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 1}
+	OidEcdsaPlainSHA224    = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 2}
+	OidEcdsaPlainSHA256    = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 3}
+	OidEcdsaPlainSHA384    = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 4}
+	OidEcdsaPlainSHA512    = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 5}
+	OidEcdsaPlainRIPEMD160 = asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 1, 1, 4, 1, 6}
 )
 
 // PKCS #1 RSA identifiers: RSA encryption, PKCS #1 v1.5 signatures, RSASSA-PSS and MGF1.
@@ -296,6 +306,12 @@ var oidLookup = map[string]string{
 	OidEcdsaWithSHA256.String():                  "ecdsa-with-SHA256",
 	OidEcdsaWithSHA384.String():                  "ecdsa-with-SHA384",
 	OidEcdsaWithSHA512.String():                  "ecdsa-with-SHA512",
+	OidEcdsaPlainSHA1.String():                   "ecdsa-plain-SHA1",
+	OidEcdsaPlainSHA224.String():                 "ecdsa-plain-SHA224",
+	OidEcdsaPlainSHA256.String():                 "ecdsa-plain-SHA256",
+	OidEcdsaPlainSHA384.String():                 "ecdsa-plain-SHA384",
+	OidEcdsaPlainSHA512.String():                 "ecdsa-plain-SHA512",
+	OidEcdsaPlainRIPEMD160.String():              "ecdsa-plain-RIPEMD160",
 	OidRsaEncryption.String():                    "rsaEncryption",
 	OidSha1WithRsaEncryption.String():            "sha1-with-rsa-signature",
 	OidMgf1.String():                             "id-mgf1",

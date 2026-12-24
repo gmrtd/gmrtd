@@ -108,6 +108,12 @@ func TestOidDesc(t *testing.T) {
 		{OidHashAlgorithmSHA256, "sha256"},
 		{OidCountryName, "countryName"},
 		{OidRsaEncryption, "rsaEncryption"},
+		{OidEcdsaPlainSHA1, "ecdsa-plain-SHA1"},
+		{OidEcdsaPlainSHA224, "ecdsa-plain-SHA224"},
+		{OidEcdsaPlainSHA256, "ecdsa-plain-SHA256"},
+		{OidEcdsaPlainSHA384, "ecdsa-plain-SHA384"},
+		{OidEcdsaPlainSHA512, "ecdsa-plain-SHA512"},
+		{OidEcdsaPlainRIPEMD160, "ecdsa-plain-RIPEMD160"},
 		{asn1.ObjectIdentifier{9, 9, 9}, ""},
 	}
 	for _, tc := range testCases {
@@ -128,6 +134,7 @@ func TestOidDescStr(t *testing.T) {
 		{OidHashAlgorithmSHA256.String(), "sha256"},
 		{OidCountryName.String(), "countryName"},
 		{OidRsaEncryption.String(), "rsaEncryption"},
+		{"0.4.0.127.0.7.1.1.4.1.5", "ecdsa-plain-SHA512"},
 		{"9.9.9", ""},
 	}
 	for _, tc := range testCases {
