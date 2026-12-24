@@ -1,0 +1,39 @@
+name: Release Retry
+
+# Re-runs the unfinished jobs of a Release Please run that failed.
+#
+# release-please publishes the release before its assets are built, and build-ios
+# needs a macOS runner. GitHub cancels a job that has waited 15 minutes for a
+# runner, which leaves the release without assets and gmrtd-ios and gmrtd-android
+# unnotified until the failed jobs are re-run. A re-run reuses the jobs that
+# already passed, so it only builds what is missing.
+#
+# Each attempt waits its own 15 minutes, so five attempts cover roughly 75 minutes
+# of runner shortage; a run still failing after that needs a person. A run that
+# someone cancels ends as "cancelled" rather than "failure" and is left alone.
+#
+# workflow_run matches the watched workflow by its name (the root package's
+# TestReleaseRetryWatchesReleaseWorkflow keeps the two in step), and GitHub always
+# runs the copy of this file on the default branch.
+
+on:
+  workflow_run:
+    workflows: ["Release Please"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 5 }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # re-run the jobs of a workflow run
+    steps:
+      - name: Re-run failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"

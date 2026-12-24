@@ -13,10 +13,19 @@ import (
 	"testing"
 )
 
-const fuzzWorkflowPath = ".github/workflows/fuzz.yml"
+const (
+	fuzzWorkflowPath         = ".github/workflows/fuzz.yml"
+	releaseWorkflowPath      = ".github/workflows/release-please.yml"
+	releaseRetryWorkflowPath = ".github/workflows/release-retry.yml"
+)
 
 // fuzz.yml matrix entries are "- pkg: <dir>" followed by "name: <FuzzXxx>"
 var fuzzMatrixEntryRe = regexp.MustCompile(`(?m)^\s*- pkg: (\S+)\s*\n\s*name: (\S+)\s*$`)
+
+var (
+	workflowNameRe     = regexp.MustCompile(`(?m)^name: (.+?)\s*$`)
+	watchedWorkflowsRe = regexp.MustCompile(`(?m)^\s+workflows: \["([^"]+)"\]\s*$`)
+)
 
 // TestFuzzWorkflowMatrixCoversAllFuzzTargets keeps the nightly fuzz workflow's matrix in sync
 // with the FuzzXxx functions in the repo, as targets are only fuzzed (rather than run as seeds)
@@ -120,4 +129,31 @@ func readFuzzMatrix(t *testing.T, path string) []string {
 		entries = append(entries, m[1]+" "+m[2])
 	}
 	return entries
+}
+
+// TestReleaseRetryWatchesReleaseWorkflow keeps release-retry.yml pointed at the release
+// workflow. workflow_run matches by name, so renaming one without the other would stop the
+// retries without any error.
+func TestReleaseRetryWatchesReleaseWorkflow(t *testing.T) {
+	name := workflowField(t, releaseWorkflowPath, workflowNameRe)
+	watched := workflowField(t, releaseRetryWorkflowPath, watchedWorkflowsRe)
+
+	if watched != name {
+		t.Errorf("%s watches %q, but %s is named %q", releaseRetryWorkflowPath, watched, releaseWorkflowPath, name)
+	}
+}
+
+func workflowField(t *testing.T, path string, re *regexp.Regexp) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading %s: %s", path, err)
+	}
+
+	m := re.FindSubmatch(data)
+	if m == nil {
+		t.Fatalf("%s has no match for %s", path, re)
+	}
+	return string(m[1])
 }
