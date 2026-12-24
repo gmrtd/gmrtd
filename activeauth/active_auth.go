@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
+	"slices"
 	"strings"
 
 	cms "github.com/gmrtd/gmrtd/cms"
@@ -17,9 +18,6 @@ import (
 	"github.com/gmrtd/gmrtd/oid"
 	"github.com/gmrtd/gmrtd/utils"
 )
-
-// TODO - does this currently make any use of DG14.ActiveAuthInfos? (eg NL passport)
-//			- not a big deal, as we currently drive AA primarily from DG15
 
 // TODO - verify-signature has similar code for parsing ECDSA signature... should unify
 //			- parseEcdsaSignaturePlain / parseEcdsaSignatureDER... with similar code in CMS
@@ -206,7 +204,8 @@ func (activeAuth *ActiveAuth) randomIfd() []byte {
 //     it to the chip via INTERNAL AUTHENTICATE. The nonce used is recorded in
 //     ActiveAuthResult.Evidence.Nonce and must be passed to the verifier for
 //     relay-attack prevention (see WithChallenge).
-//  3. Validates the returned signature using the public key from DG15.
+//  3. Validates the returned signature using the public key from DG15 and, for an
+//     ECDSA key, the hash that DG14's ActiveAuthenticationInfo declares.
 //  4. Emits debug logs for secure messaging (pre/post) when enabled.
 //
 // Returns:
@@ -233,7 +232,8 @@ func (activeAuth *ActiveAuth) DoActiveAuth() (result *document.ActiveAuthResult,
 		return &document.ActiveAuthResult{Success: false}, fmt.Errorf("[DoActiveAuth] doInternalAuthenticate error: %w", err)
 	}
 
-	result, err = ValidateActiveAuthSignature((*activeAuth.document).Mf.Lds1.Dg15, intAuthRspBytes, rndIfd)
+	lds1 := &(*activeAuth.document).Mf.Lds1
+	result, err = validateActiveAuthSignature(lds1.Dg15, lds1.Dg14, intAuthRspBytes, rndIfd)
 	if err != nil {
 		return result, fmt.Errorf("[DoActiveAuth] ValidateActiveAuthSignature error: %w", err)
 	}
@@ -309,8 +309,10 @@ The message M to be signed is the nonce RND.IFD provided by the Inspection Syste
 Note: While ICAO 9303 specifies plain r||s format, some national ID cards (e.g., Portuguese Cartão de Cidadão)
 use ASN.1/DER encoded signatures (X9.62 standard). This implementation tries plain format first, then falls
 back to DER if plain fails and the signature starts with 0x30 (SEQUENCE tag).
+
+declared holds the hashes named by DG14's ActiveAuthenticationInfo (see declaredAaHashes) and may be empty.
 */
-func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, intAuthRspBytes, rndIfd []byte) error {
+func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, declared []crypto.Hash, intAuthRspBytes, rndIfd []byte) error {
 	curve, pub, err := subPubKeyInfo.EcPubKey(true)
 	if err != nil {
 		return fmt.Errorf("(ValidateActiveAuthSignature) EcCurveAndPubKey error: %w", err)
@@ -327,12 +329,13 @@ func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, intAuthRs
 	}
 
 	// The exact hash algorithm is only signalled via DG14's
-	// ActiveAuthenticationInfo. When that is absent the verifier cannot
-	// know it in advance, so try each ICAO-permitted hash for the curve
-	// (curve-matched default first). This lets cards that sign with a
-	// hash shorter than the curve (e.g. a P-384 key signed with SHA-256,
-	// as the Portuguese Cartão de Cidadão does) verify.
-	candidateHashes := cryptoutils.CandidateAaHashesForCurve(curve)
+	// ActiveAuthenticationInfo, so a declared hash is tried first. When
+	// none is declared the verifier cannot know it in advance, so try each
+	// ICAO-permitted hash for the curve (curve-matched default first).
+	// This lets cards that sign with a hash shorter than the curve (e.g. a
+	// P-384 key signed with SHA-256, as the Portuguese Cartão de Cidadão
+	// does) verify.
+	candidateHashes := hashesToTry(declared, curve)
 
 	for _, alg := range candidateHashes {
 		hash := cryptoutils.CryptoHash(alg, rndIfd)
@@ -355,8 +358,64 @@ func validateEcdsaAaSignature(subPubKeyInfo *cms.SubjectPublicKeyInfo, intAuthRs
 	return fmt.Errorf("(ValidateActiveAuthSignature) AA signature did not verify for the provided nonce (tried hashes: %s; formats: plain r||s and DER)", strings.Join(triedHashes, ", "))
 }
 
-// - reduces dependency on 'activeAuth', which is not always be setup fully by caller
+// The plain-format ECDSA algorithms that ICAO 9303 part 11 (6.1.2.3) allows for Active
+// Authentication, by identifier. It rules out SHA-1 and RIPEMD-160, so those are not listed.
+var aaPlainEcdsaHashes = map[string]crypto.Hash{
+	oid.OidEcdsaPlainSHA224.String(): crypto.SHA224,
+	oid.OidEcdsaPlainSHA256.String(): crypto.SHA256,
+	oid.OidEcdsaPlainSHA384.String(): crypto.SHA384,
+	oid.OidEcdsaPlainSHA512.String(): crypto.SHA512,
+}
+
+// declaredAaHashes returns the hashes named by the ActiveAuthenticationInfo records in
+// dg14, in file order and without repeats, so however many records a file holds there are
+// at most four. A record naming any other algorithm is skipped. dg14 may be nil.
+func declaredAaHashes(dg14 *document.DG14) []crypto.Hash {
+	if dg14 == nil || dg14.SecInfos == nil {
+		return nil
+	}
+
+	var hashes []crypto.Hash
+	for _, info := range dg14.SecInfos.ActiveAuthInfos {
+		alg, ok := aaPlainEcdsaHashes[info.SignatureAlgorithm.String()]
+		if ok && !slices.Contains(hashes, alg) {
+			hashes = append(hashes, alg)
+		}
+	}
+	return hashes
+}
+
+// hashesToTry puts the declared hashes ahead of the ones ICAO 9303 permits for the curve.
+//
+// A declared hash is tried even when it is longer than the key, which 6.1.2.3 does not
+// permit: ECDSA uses only the leading bits of a longer digest, so the signature is no
+// weaker, and the chip has said which hash it uses. The permitted hashes still follow, so
+// a chip that declares one hash and signs with another verifies as it would with no
+// declaration.
+func hashesToTry(declared []crypto.Hash, curve *cryptoutils.Curve) []crypto.Hash {
+	hashes := slices.Clone(declared)
+	for _, alg := range cryptoutils.CandidateAaHashesForCurve(curve) {
+		if !slices.Contains(hashes, alg) {
+			hashes = append(hashes, alg)
+		}
+	}
+	return hashes
+}
+
+// ValidateActiveAuthSignature verifies the chip's INTERNAL AUTHENTICATE response against
+// the public key in DG15 and the challenge rndIfd. It does not need an ActiveAuth, which
+// callers do not always have fully set up.
+//
+// It is given only DG15, so for an ECDSA key it cannot use the hash that DG14 declares and
+// tries each hash ICAO 9303 permits for the curve. DoActiveAuth and VerifyEvidence have
+// the whole document and do use the declaration.
 func ValidateActiveAuthSignature(dg15 *document.DG15, intAuthRspBytes, rndIfd []byte) (result *document.ActiveAuthResult, err error) {
+	return validateActiveAuthSignature(dg15, nil, intAuthRspBytes, rndIfd)
+}
+
+// validateActiveAuthSignature is ValidateActiveAuthSignature with the document's DG14,
+// which may be nil.
+func validateActiveAuthSignature(dg15 *document.DG15, dg14 *document.DG14, intAuthRspBytes, rndIfd []byte) (result *document.ActiveAuthResult, err error) {
 	var subPubKeyInfo cms.SubjectPublicKeyInfo
 
 	subPubKeyInfo, err = cms.Asn1decodeSubjectPublicKeyInfo(dg15.SubjectPublicKeyInfoBytes)
@@ -378,7 +437,7 @@ func ValidateActiveAuthSignature(dg15 *document.DG15, intAuthRspBytes, rndIfd []
 	case oid.OidRsaEncryption.String():
 		err = validateRsaAaSignature(&subPubKeyInfo, intAuthRspBytes, rndIfd)
 	case oid.OidEcPublicKey.String():
-		err = validateEcdsaAaSignature(&subPubKeyInfo, intAuthRspBytes, rndIfd)
+		err = validateEcdsaAaSignature(&subPubKeyInfo, declaredAaHashes(dg14), intAuthRspBytes, rndIfd)
 	default:
 		err = fmt.Errorf("(ValidateActiveAuthSignature) unsupported SubjectPublicKeyInfo (OID:%s)", subPubKeyInfo.Algorithm.Algorithm.String())
 	}
@@ -396,8 +455,9 @@ func ValidateActiveAuthSignature(dg15 *document.DG15, intAuthRspBytes, rndIfd []
 const maxEvidenceFieldLen = 4096
 
 // VerifyEvidence independently verifies Active Authentication evidence without a live
-// NFC session. It requires only the Document (which supplies the AA public key from DG15)
-// and the evidence captured during the original AA session (algorithm, nonce, signature).
+// NFC session. It requires only the Document (which supplies the AA public key from DG15
+// and, for an ECDSA key, the hash declared in DG14) and the evidence captured during the
+// original AA session (algorithm, nonce, signature).
 //
 // Verification re-executes the signature validation using the public key from DG15 and
 // the nonce/signature pair from the evidence.
@@ -428,5 +488,5 @@ func VerifyEvidence(doc *document.Document, evidence *document.ActiveAuthEvidenc
 		return nil, fmt.Errorf("[VerifyEvidence] DG15 is nil")
 	}
 
-	return ValidateActiveAuthSignature(doc.Mf.Lds1.Dg15, evidence.Signature, evidence.Nonce)
+	return validateActiveAuthSignature(doc.Mf.Lds1.Dg15, doc.Mf.Lds1.Dg14, evidence.Signature, evidence.Nonce)
 }
