@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/gmrtd/gmrtd/compare/v1.14.0...v1.15.0) (2026-12-25)
+
+
+### Features
+
+* **mobile:** ship one Android AAR for 32-bit and 16 KB 64-bit ABIs ([#681](https://github.com/gmrtd/gmrtd/issues/681)) ([f5477b3](https://github.com/gmrtd/gmrtd/commit/f5477b364751c4dc628b1f0600a7db7ced4aa977))
+
+
+### Bug Fixes
+
+* **mobile:** find the NDK's llvm-readelf when verifying the Android AAR ([#683](https://github.com/gmrtd/gmrtd/issues/683)) ([a9a2b3b](https://github.com/gmrtd/gmrtd/commit/a9a2b3b56f7283318d7e25520b91126f65c8e901))
+
 ## [1.14.0](https://github.com/gmrtd/gmrtd/compare/v1.13.0...v1.14.0) (2026-12-24)
 
 
