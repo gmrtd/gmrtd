@@ -232,13 +232,17 @@ When verification fails, the chain holds only the document signer certificate em
 - Transports: PC/SC, Core NFC, Android NFC, custom APDU transceivers
 - Platforms: Desktop, mobile, embedded
 
-## Android AAR Artifacts
-Release assets include two Android AARs:
+## Android AAR
+Each release includes one Android library, `gmrtd.aar`, for all supported ABIs:
 
-- `gmrtd.aar`: legacy/full ABI artifact for `armeabi-v7a`, `arm64-v8a`, and `x86_64`.
-- `gmrtd-android-16kb.aar`: 16 KB page-size compatible artifact for `arm64-v8a` and `x86_64`.
+| ABI | Page size |
+|---|---|
+| `arm64-v8a`, `x86_64` | 16 KB compatible (also runs on 4 KB devices) |
+| `armeabi-v7a` | 4 KB |
 
-Use `gmrtd-android-16kb.aar` for apps that need Android 16 KB page-size compatibility. Use `gmrtd.aar` if your app still needs 32-bit Android support.
+`gmrtd-android-16kb.aar` is deprecated. It is now a copy of `gmrtd.aar`, kept so that existing download links go on working. Use `gmrtd.aar` instead.
+
+To build it yourself, install Android NDK r28 or later, point `ANDROID_NDK_HOME` at it, and run `make android`. The build checks the ABIs and the page alignment of the result, and fails if an older NDK was used.
 
 # 📚 Specifications
 - [ICAO Doc 9303 — Machine Readable Travel Documents](https://www.icao.int/publications/pages/publication.aspx?docnum=9303)

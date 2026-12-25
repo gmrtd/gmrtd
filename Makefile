@@ -16,11 +16,12 @@ ANDROID_OUT         ?= dist/android
 TEST_OUT            ?= dist/test
 IOS_NAME            ?= Gmrtd
 AAR_NAME            ?= gmrtd.aar
-AAR_16KB_NAME       ?= gmrtd-android-16kb.aar
 
 # -------- Toolchain / Versions --------
 MIN_IOS             ?= 13.0
 MIN_ANDROID_SDK     ?= 24
+ANDROID_TARGETS     ?= android/arm,android/arm64,android/amd64
+ANDROID_ABIS        ?= armeabi-v7a arm64-v8a x86_64
 
 # Namespacing for bindings
 OBJC_PREFIX         ?= Gmrtd
@@ -49,7 +50,7 @@ export IPHONEOS_DEPLOYMENT_TARGET ?= $(MIN_IOS)
 
 # -------- Phonies --------
 .PHONY: all clean tools lint-tools gomobile-init verify-env \
-        ios android android-16kb release checksums \
+        ios android verify-android release checksums \
         test test-short test-race cover bench \
         fmt vet lint vuln tidy modverify gen ci
 
@@ -100,12 +101,15 @@ $(IOS_OUT)/$(IOS_NAME).xcframework:
 # =======================
 # Android binding
 # =======================
-android: $(ANDROID_OUT)/$(AAR_NAME) $(ANDROID_OUT)/$(AAR_16KB_NAME)
+# One AAR for all ABIs. NDK r28 or later links the 64-bit libraries with 16 KB
+# aligned segments and keeps the 32-bit library at 4 KB, without extra flags.
+# gomobile picks the NDK from ANDROID_NDK_HOME (it ignores ANDROID_NDK), and
+# otherwise uses the newest one installed in the Android SDK.
+android: verify-android
 $(ANDROID_OUT)/$(AAR_NAME):
 	mkdir -p $(ANDROID_OUT)
-	ANDROID_HOME=$(ANDROID_HOME) ANDROID_NDK=$(ANDROID_NDK) \
 	gomobile bind -v \
-		-target=android/arm,android/arm64,android/amd64 \
+		-target=$(ANDROID_TARGETS) \
 		-androidapi=$(MIN_ANDROID_SDK) \
 		-javapkg $(ANDROID_JAVAPKG) \
 		-o $(ANDROID_OUT)/$(AAR_NAME) \
@@ -114,19 +118,9 @@ $(ANDROID_OUT)/$(AAR_NAME):
 		$(PKG_MOBILE)
 	@echo ">> Android AAR at $(ANDROID_OUT)/$(AAR_NAME)"
 
-android-16kb: $(ANDROID_OUT)/$(AAR_16KB_NAME)
-$(ANDROID_OUT)/$(AAR_16KB_NAME):
-	mkdir -p $(ANDROID_OUT)
-	ANDROID_HOME=$(ANDROID_HOME) ANDROID_NDK=$(ANDROID_NDK) \
-	gomobile bind -v \
-		-target=android/arm64,android/amd64 \
-		-androidapi=$(MIN_ANDROID_SDK) \
-		-javapkg $(ANDROID_JAVAPKG) \
-		-ldflags="$(LDFLAGS_GODEBUG) -R=16384" \
-		-o $(ANDROID_OUT)/$(AAR_16KB_NAME) \
-		$(if $(GO_TAGS),-tags "$(GO_TAGS)",) \
-		$(PKG_MOBILE)
-	@echo ">> Android 16 KB page-size compatible AAR at $(ANDROID_OUT)/$(AAR_16KB_NAME)"
+# Checks the ABIs and the page alignment of the native libraries in the AAR
+verify-android: $(ANDROID_OUT)/$(AAR_NAME)
+	./scripts/verify-android-aar.sh $(ANDROID_OUT)/$(AAR_NAME) $(ANDROID_ABIS)
 
 # =======================
 # Releases / checksums
