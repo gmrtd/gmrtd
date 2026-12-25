@@ -404,7 +404,6 @@ func handleEfDirInfo(oid asn1.ObjectIdentifier, data []byte, secInfos *SecurityI
 func recordUnsupportedInfo(oid asn1.ObjectIdentifier, data []byte, secInfos *SecurityInfos) {
 	var unhandledInfo UnhandledInfo = UnhandledInfo{Raw: data, Protocol: oid}
 	secInfos.UnhandledInfos = append(secInfos.UnhandledInfos, unhandledInfo)
-	return
 }
 
 /*

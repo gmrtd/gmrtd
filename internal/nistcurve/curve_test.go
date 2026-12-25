@@ -234,11 +234,29 @@ func TestScalarMult(t *testing.T) {
 	}
 }
 
-// crypto/elliptic is what this package replaces in gmrtd, so its results are the reference,
-// along with crypto/ecdh for the curves it provides.
+// The standard library is the reference. crypto/ecdsa derives the public key d*G from a
+// private scalar d on all four curves, so each point computed here is compared with the one
+// it derives for the same scalar, worked out with math/big: k2*(k1*G) is (k1*k2 mod n)*G, and
+// k1*G + k2*(k1*G) is (k1 + k1*k2 mod n)*G. crypto/ecdh is a second reference for the curves
+// it provides.
 func TestOperationsMatchStandardLibrary(t *testing.T) {
 	for _, tc := range allCurves() {
 		c := tc.curve
+		n := tc.elliptic.Params().N
+
+		// reference returns d*G as crypto/ecdsa derives it, for d already reduced mod n
+		reference := func(d *big.Int) []byte {
+			t.Helper()
+			key, err := ecdsa.ParseRawPrivateKey(tc.elliptic, d.FillBytes(make([]byte, tc.size)))
+			if err != nil {
+				t.Fatalf("%s: ParseRawPrivateKey(%X): %s", tc.name, d, err)
+			}
+			point, err := key.PublicKey.Bytes()
+			if err != nil {
+				t.Fatalf("%s: PublicKey.Bytes: %s", tc.name, err)
+			}
+			return point
+		}
 
 		for range 8 {
 			k1, k2 := make([]byte, tc.size), make([]byte, tc.size+3)
@@ -247,21 +265,25 @@ func TestOperationsMatchStandardLibrary(t *testing.T) {
 			// keep k1 below the order, which the top bits of P-521's 66 bytes would exceed
 			k1[0] = 0
 
-			x1, y1 := tc.elliptic.ScalarBaseMult(k1)
+			d1 := new(big.Int).SetBytes(k1)
+			d2 := new(big.Int).Mul(d1, new(big.Int).SetBytes(k2))
+			d2.Mod(d2, n)
+			d3 := new(big.Int).Add(d1, d2)
+			d3.Mod(d3, n)
+
 			p1, err := c.ScalarBaseMult(k1)
-			if err != nil || !bytes.Equal(p1, encodeXY(tc.size, x1, y1)) {
-				t.Fatalf("%s: ScalarBaseMult(%X) = %X (%v), want (%X, %X)", tc.name, k1, p1, err, x1, y1)
+			if want := reference(d1); err != nil || !bytes.Equal(p1, want) {
+				t.Fatalf("%s: ScalarBaseMult(%X) = %X (%v), want %X", tc.name, k1, p1, err, want)
 			}
 
-			x2, y2 := tc.elliptic.ScalarMult(x1, y1, k2)
+			// k2 is longer than the order, so this also covers its reduction
 			p2, err := c.ScalarMult(p1, k2)
-			if err != nil || !bytes.Equal(p2, encodeXY(tc.size, x2, y2)) {
-				t.Fatalf("%s: ScalarMult(%X) = %X (%v), want (%X, %X)", tc.name, k2, p2, err, x2, y2)
+			if want := reference(d2); err != nil || !bytes.Equal(p2, want) {
+				t.Fatalf("%s: ScalarMult(%X) = %X (%v), want %X", tc.name, k2, p2, err, want)
 			}
 
-			x3, y3 := tc.elliptic.Add(x1, y1, x2, y2)
-			if p3, err := c.Add(p1, p2); err != nil || !bytes.Equal(p3, encodeXY(tc.size, x3, y3)) {
-				t.Fatalf("%s: Add = %X (%v), want (%X, %X)", tc.name, p3, err, x3, y3)
+			if p3, err := c.Add(p1, p2); err != nil || !bytes.Equal(p3, reference(d3)) {
+				t.Fatalf("%s: Add = %X (%v), want %X", tc.name, p3, err, reference(d3))
 			}
 
 			if tc.ecdh == nil {

@@ -10,11 +10,12 @@ name: Lint
 # they went unnoticed for months, so a new Go security release is expected to
 # fail this job until go.mod is bumped.
 #
-# staticcheck is informational only for now (continue-on-error): it currently
-# reports ~50 pre-existing findings (mostly deprecated crypto/elliptic /
-# ecdsa.PublicKey.X/Y usage newly flagged after the Go 1.26 bump, plus a handful
-# of style nits), spread across many unrelated files - fixing that is a separate
-# cleanup pass, not something every future PR should be blocked on.
+# staticcheck is blocking too. Its SA1019 check is what keeps deprecated APIs,
+# crypto/elliptic arithmetic and ecdsa.PublicKey.X/Y above all, from coming back
+# after #670 moved gmrtd off them. Two places are exempt, each by a lint
+# directive that gives its reason: the tests of the crypto/elliptic view that
+# backs gmrtd's own deprecated functions (internal/primecurve/elliptic_test.go),
+# and the fuzz target that uses crypto/ecdsa on a Brainpool key as its reference.
 
 on:
   push:
@@ -48,8 +49,7 @@ jobs:
       - name: Install staticcheck
         run: go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
 
-      - name: staticcheck (informational - see workflow header)
-        continue-on-error: true
+      - name: staticcheck
         run: staticcheck ./...
 
   govulncheck:

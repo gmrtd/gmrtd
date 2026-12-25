@@ -47,7 +47,7 @@ func mustBuildEcdsaFuzzSeed() (dg15 *document.DG15, rndIfd, plainSig, derSig []b
 	}
 
 	rndIfd = cryptoutils.RandomBytes(8)
-	hashAlg := cryptoutils.CryptoHashFromEcPubKey(&priv.PublicKey)
+	hashAlg := cryptoutils.CryptoHashForCurve(cryptoutils.P256())
 	hash := cryptoutils.CryptoHash(hashAlg, rndIfd)
 
 	r, s, err := ecdsa.Sign(rand.Reader, priv, hash)

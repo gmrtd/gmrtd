@@ -45,6 +45,17 @@ func mustBasePoint(tb testing.TB, curve *Curve) *EcPoint {
 	return base
 }
 
+// mustEncodeBasePoint returns the uncompressed encoding of the curve's base point.
+func mustEncodeBasePoint(tb testing.TB, curve *Curve) []byte {
+	tb.Helper()
+
+	encoded, err := curve.EncodePoint(mustBasePoint(tb, curve))
+	if err != nil {
+		tb.Fatalf("%s: encoding the base point: %s", curve, err)
+	}
+	return encoded
+}
+
 func negatePoint(curve *Curve, point *EcPoint) *EcPoint {
 	return &EcPoint{X: new(big.Int).Set(point.X), Y: new(big.Int).Sub(curve.prime, point.Y)}
 }

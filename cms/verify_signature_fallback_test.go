@@ -72,7 +72,10 @@ func encodePublicKey(t *testing.T, pub *ecdsa.PublicKey, curveOID asn1.ObjectIde
 	}
 
 	// Encode public key point (uncompressed format: 0x04 || X || Y)
-	pubKeyBytes := elliptic.Marshal(pub.Curve, pub.X, pub.Y)
+	pubKeyBytes, err := pub.Bytes()
+	if err != nil {
+		t.Fatalf("Failed to encode public key point: %v", err)
+	}
 
 	type subjectPublicKeyInfo struct {
 		Algorithm asn1.RawValue

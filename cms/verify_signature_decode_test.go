@@ -54,7 +54,10 @@ func TestDecodeRSAPublicKey_InvalidDER(t *testing.T) {
 func buildECPublicKeyDER(t *testing.T, pub *ecdsa.PublicKey, curveOID asn1.ObjectIdentifier) []byte {
 	t.Helper()
 
-	rawPoint := elliptic.Marshal(pub.Curve, pub.X, pub.Y)
+	rawPoint, err := pub.Bytes()
+	if err != nil {
+		t.Fatalf("PublicKey.Bytes: %v", err)
+	}
 	return buildECPublicKeyDERWithRawPoint(t, curveOID, rawPoint)
 }
 

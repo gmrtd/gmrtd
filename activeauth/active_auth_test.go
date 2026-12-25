@@ -533,7 +533,7 @@ func TestEcdsaValidateActiveAuthSignatureAllCurves(t *testing.T) {
 		}
 
 		rndIfd := cryptoutils.RandomBytes(8)
-		hashAlg := cryptoutils.CryptoHashFromEcPubKey(&priv.PublicKey) // your util: should map P-256->SHA-256, P-384->SHA-384, P-521->SHA-512 (commonly)
+		hashAlg := cryptoutils.CryptoHashForCurve(cryptoutils.CurveFromElliptic(c.ec)) // P-256->SHA-256, P-384->SHA-384, P-521->SHA-512
 		hash := cryptoutils.CryptoHash(hashAlg, rndIfd)
 
 		r, s, err := ecdsa.Sign(rand.Reader, priv, hash)
@@ -663,7 +663,7 @@ func TestEcdsaValidateActiveAuthSignatureDERFormat(t *testing.T) {
 		}
 
 		rndIfd := cryptoutils.RandomBytes(8)
-		hashAlg := cryptoutils.CryptoHashFromEcPubKey(&priv.PublicKey)
+		hashAlg := cryptoutils.CryptoHashForCurve(cryptoutils.CurveFromElliptic(c.ec))
 		hash := cryptoutils.CryptoHash(hashAlg, rndIfd)
 
 		r, s, err := ecdsa.Sign(rand.Reader, priv, hash)

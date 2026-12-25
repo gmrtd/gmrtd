@@ -612,10 +612,9 @@ func TestX962EcPointEncoding(t *testing.T) {
 
 func TestDecodeX962EcPoint(t *testing.T) {
 	p256 := elliptic.P256()
-	p384 := elliptic.P384()
 
-	validP256Uncompressed := elliptic.Marshal(p256, p256.Params().Gx, p256.Params().Gy)
-	validP384Uncompressed := elliptic.Marshal(p384, p384.Params().Gx, p384.Params().Gy)
+	validP256Uncompressed := mustEncodeBasePoint(t, P256())
+	validP384Uncompressed := mustEncodeBasePoint(t, P384())
 
 	tests := []struct {
 		name    string
@@ -690,8 +689,9 @@ func TestDecodeX962EcPoint(t *testing.T) {
 				t.Fatal("expected Y to be non-nil")
 			}
 
-			if !tt.curve.IsOnCurve(got.X, got.Y) {
-				t.Fatal("decoded point is not on expected curve")
+			// EncodePoint refuses a point that is not on the curve
+			if encoded, err := CurveFromElliptic(tt.curve).EncodePoint(got); err != nil || !bytes.Equal(encoded, tt.data) {
+				t.Fatalf("decoded point encodes to %x (%v), not back to the input", encoded, err)
 			}
 		})
 	}
@@ -701,7 +701,7 @@ func TestDecodeX962EcPointReturnsExpectedCoordinates(t *testing.T) {
 	curve := elliptic.P256()
 	wantX := curve.Params().Gx
 	wantY := curve.Params().Gy
-	data := elliptic.Marshal(curve, wantX, wantY)
+	data := mustEncodeBasePoint(t, P256())
 
 	got, err := DecodeX962EcPoint(curve, data)
 	if err != nil {
@@ -882,7 +882,10 @@ func TestCryptoHashFromEcPubKey(t *testing.T) {
 		{"P-521", elliptic.P521(), crypto.SHA512},
 	}
 	for _, tc := range cases {
-		pub := &ecdsa.PublicKey{Curve: tc.curve, X: tc.curve.Params().Gx, Y: tc.curve.Params().Gy}
+		pub, err := ecdsa.ParseUncompressedPublicKey(tc.curve, mustEncodeBasePoint(t, CurveFromElliptic(tc.curve)))
+		if err != nil {
+			t.Fatalf("curve %s: ParseUncompressedPublicKey: %s", tc.name, err)
+		}
 		got := CryptoHashFromEcPubKey(pub)
 		if got != tc.want {
 			t.Errorf("curve %s: got %v, want %v", tc.name, got, tc.want)
@@ -904,7 +907,10 @@ func TestCandidateAaHashes(t *testing.T) {
 		{"P-521", elliptic.P521(), []crypto.Hash{crypto.SHA512, crypto.SHA384, crypto.SHA256, crypto.SHA224}},
 	}
 	for _, tc := range cases {
-		pub := &ecdsa.PublicKey{Curve: tc.curve, X: tc.curve.Params().Gx, Y: tc.curve.Params().Gy}
+		pub, err := ecdsa.ParseUncompressedPublicKey(tc.curve, mustEncodeBasePoint(t, CurveFromElliptic(tc.curve)))
+		if err != nil {
+			t.Fatalf("curve %s: ParseUncompressedPublicKey: %s", tc.name, err)
+		}
 		got := CandidateAaHashes(pub)
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("curve %s: got %v, want %v", tc.name, got, tc.want)

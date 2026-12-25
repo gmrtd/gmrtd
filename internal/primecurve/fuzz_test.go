@@ -33,6 +33,7 @@ func FuzzVerifyECDSAASN1(f *testing.F) {
 	c := known.curve
 	x, y := new(big.Int).SetBytes(utils.HexToBytes(known.xA)), new(big.Int).SetBytes(utils.HexToBytes(known.yA))
 	pub := encodeXY(c, x, y)
+	//lint:ignore SA1019 crypto/ecdsa is the reference, and takes a key on this curve only through these fields
 	legacy := &ecdsa.PublicKey{Curve: c.Elliptic(), X: x, Y: y}
 
 	digest := sha256.Sum256([]byte(known.msg))
