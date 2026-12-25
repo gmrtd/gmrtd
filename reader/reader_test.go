@@ -128,9 +128,7 @@ func TestReadLDS1DgsMissingSOD(t *testing.T) {
 	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
 	var password *password.Password = password.NewPasswordNil()
 	var state *ReaderState = NewReaderState(nil, nil, password)
-	var err error
-
-	err = readLDS1dgs(reader, state)
+	err := readLDS1dgs(reader, state)
 	if err == nil {
 		t.Errorf("Expected error")
 	}
@@ -620,9 +618,7 @@ func TestPerformPaceEmptyDocument(t *testing.T) {
 	var password *password.Password = password.NewPasswordNil()
 	var state *ReaderState = NewReaderState(nil, nil, password)
 
-	var err error
-
-	err = performPace(reader, state)
+	err := performPace(reader, state)
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -1096,9 +1092,7 @@ func TestPerformChipAuthenticationForEmptyDocument(t *testing.T) {
 	var password *password.Password = password.NewPasswordNil()
 	var state *ReaderState = NewReaderState(nil, nil, password)
 
-	var err error
-
-	err = performChipAuthentication(reader, state)
+	err := performChipAuthentication(reader, state)
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -1217,9 +1211,7 @@ func TestVerifyDocumentEmptyDocErr(t *testing.T) {
 	var password *password.Password = password.NewPasswordNil()
 	var state *ReaderState = NewReaderState(nil, nil, password)
 
-	var err error
-
-	err = verifyDocument(reader, state)
+	err := verifyDocument(reader, state)
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}

@@ -8,7 +8,15 @@ import (
 	"crypto/sha256"
 	"math/big"
 	"testing"
+
+	"github.com/gmrtd/gmrtd/utils"
 )
+
+// This file tests the crypto/elliptic view of the curves (see elliptic.go), which gmrtd keeps
+// for callers of its deprecated functions. Its subject is the deprecated API, so every test
+// here has to call it.
+//
+//lint:file-ignore SA1019 the crypto/elliptic view under test is the deprecated API itself
 
 func isInfinity(x, y *big.Int) bool {
 	return x.Sign() == 0 && y.Sign() == 0
@@ -239,6 +247,52 @@ func TestStandardLibraryInterop(t *testing.T) {
 		}
 		if ecdsa.VerifyASN1(&ecdsa.PublicKey{Curve: c, X: x2, Y: y2}, digest[:], sig) {
 			t.Errorf("%s: signature verified under another key", tc.name)
+		}
+	}
+}
+
+// checkElliptic checks that the crypto/elliptic view of the curve gives the shared point that
+// check computed.
+func (ka knownAnswer) checkElliptic(t *testing.T, shared []byte) {
+	t.Helper()
+
+	c := ka.curve
+	xB, yB := new(big.Int).SetBytes(utils.HexToBytes(ka.xB)), new(big.Int).SetBytes(utils.HexToBytes(ka.yB))
+	if x, y := c.Elliptic().ScalarMult(xB, yB, utils.HexToBytes(ka.dA)); !bytes.Equal(encodeXY(c, x, y), shared) {
+		t.Errorf("%s: Elliptic().ScalarMult gives another shared point", ka.name)
+	}
+}
+
+// The deprecated crypto/elliptic view and the checked operations share their arithmetic but
+// not their handling of scalars and points.
+func TestOperationsMatchElliptic(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range allCurves() {
+		c := tc.curve
+		legacy := c.Elliptic()
+
+		for range 2 {
+			k1, k2 := make([]byte, c.size+1), make([]byte, c.size)
+			rand.Read(k1)
+			rand.Read(k2)
+
+			x1, y1 := legacy.ScalarBaseMult(k1)
+			p1, err := c.ScalarBaseMult(k1)
+			if err != nil || !bytes.Equal(p1, encodeXY(c, x1, y1)) {
+				t.Fatalf("%s: ScalarBaseMult(%X) = %X (%v), want (%X, %X)", tc.name, k1, p1, err, x1, y1)
+			}
+
+			x2, y2 := legacy.ScalarMult(x1, y1, k2)
+			p2, err := c.ScalarMult(p1, k2)
+			if err != nil || !bytes.Equal(p2, encodeXY(c, x2, y2)) {
+				t.Fatalf("%s: ScalarMult(%X) = %X (%v), want (%X, %X)", tc.name, k2, p2, err, x2, y2)
+			}
+
+			x3, y3 := legacy.Add(x1, y1, x2, y2)
+			if p3, err := c.Add(p1, p2); err != nil || !bytes.Equal(p3, encodeXY(c, x3, y3)) {
+				t.Fatalf("%s: Add = %X (%v), want (%X, %X)", tc.name, p3, err, x3, y3)
+			}
 		}
 	}
 }

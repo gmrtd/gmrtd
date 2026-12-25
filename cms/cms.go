@@ -1527,13 +1527,7 @@ type EcNamedCurve struct {
 
 // IsEC reports whether the key's algorithm is id-ecPublicKey.
 func (subPubKeyInfo *SubjectPublicKeyInfo) IsEC() bool {
-	// verify Algorithm OID
-	var expOid asn1.ObjectIdentifier = oid.OidEcPublicKey
-	if !subPubKeyInfo.Algorithm.Algorithm.Equal(expOid) {
-		return false
-	}
-
-	return true
+	return subPubKeyInfo.Algorithm.Algorithm.Equal(oid.OidEcPublicKey)
 }
 
 // CurveWithConfig resolves the elliptic curve of an EC key. Explicitly specified domain
@@ -1763,13 +1757,7 @@ func (subPubKeyInfo *SubjectPublicKeyInfo) EcCurveAndPubKey(allowCurveFallback b
 
 // IsRSA reports whether the key's algorithm is rsaEncryption.
 func (subPubKeyInfo *SubjectPublicKeyInfo) IsRSA() bool {
-	// verify Algorithm OID
-	var expOid asn1.ObjectIdentifier = oid.OidRsaEncryption
-	if !subPubKeyInfo.Algorithm.Algorithm.Equal(expOid) {
-		return false
-	}
-
-	return true
+	return subPubKeyInfo.Algorithm.Algorithm.Equal(oid.OidRsaEncryption)
 }
 
 // maxRsaModulusBits bounds the RSA keys accepted from untrusted certificates and DG15: the

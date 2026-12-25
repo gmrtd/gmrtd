@@ -33,9 +33,16 @@ make tidy modverify  # go.mod hygiene
 ```
 
 For a single package during iteration, plain `go test ./<pkg>/...` and
-`go build ./...` are fine. `go vet ./...` and `gofmt -l <files>` must be
-clean before considering a change done — CI (`go.yml`) runs
-`go test -race ./...` and expects `go build -v ./...` to succeed.
+`go build ./...` are fine. `go vet ./...`, `gofmt -l <files>` and
+`staticcheck ./...` must be clean before considering a change done — CI
+(`lint.yml`) fails on any of them, and `go.yml` runs `go test -race ./...`
+and expects `go build -v ./...` to succeed.
+
+staticcheck's SA1019 check is what keeps deprecated APIs out, above all the
+arithmetic of `crypto/elliptic` and the `X`/`Y` fields of `ecdsa.PublicKey`:
+use `cryptoutils.Curve` instead, in tests too. A `//lint:ignore` directive
+must give its reason, and is for a test whose subject is the deprecated API
+itself (see `internal/primecurve/elliptic_test.go`).
 
 Building the whole module on a clean machine needs `libpcsclite-dev` (see
 `go.yml`) because of the PC/SC (`reader`) and mobile packages; the core

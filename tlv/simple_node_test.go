@@ -9,9 +9,7 @@ import (
 )
 
 func TestNewSimpleNode(t *testing.T) {
-	var node TlvNode
-
-	node = NewTlvSimpleNode(TlvTag(0x06), utils.HexToBytes("400601040102"))
+	var node TlvNode = NewTlvSimpleNode(TlvTag(0x06), utils.HexToBytes("400601040102"))
 
 	if len(node.Children()) != 0 {
 		t.Errorf("Expected 0 children")

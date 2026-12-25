@@ -179,7 +179,11 @@ vet:
 	go vet ./...
 
 lint: fmt vet
-	@command -v staticcheck >/dev/null 2>&1 && { echo ">> staticcheck ./..."; staticcheck ./...; } || { echo ">> staticcheck not installed (run 'make lint-tools')"; }
+	@if command -v staticcheck >/dev/null 2>&1; then \
+		echo ">> staticcheck ./..."; staticcheck ./...; \
+	else \
+		echo ">> staticcheck not installed (run 'make lint-tools')"; \
+	fi
 
 vuln:
 	@command -v govulncheck >/dev/null 2>&1 && { echo ">> govulncheck ./..."; govulncheck ./...; } || { echo ">> govulncheck not installed (run 'make lint-tools')"; }
