@@ -7,7 +7,10 @@
 #   - 32-bit ABIs: every PT_LOAD segment is aligned to 4 KB (0x1000)
 #
 # Usage: scripts/verify-android-aar.sh <file.aar> <abi>...
-# Set READELF to choose the readelf binary (readelf or llvm-readelf).
+#
+# Set READELF to choose the readelf binary. Otherwise the script uses readelf or
+# llvm-readelf from PATH, and failing that the llvm-readelf in the Android NDK,
+# since macOS has neither of its own.
 
 set -euo pipefail
 
@@ -20,12 +23,42 @@ aar=$1
 shift
 expected_abis=$(printf '%s\n' "$@" | sort)
 
+# Prints the llvm-readelf of the NDK that gomobile builds with: ANDROID_NDK_HOME,
+# or else the newest NDK in the Android SDK, which is ANDROID_HOME or its default
+# location. Prints nothing if there is none.
+ndk_readelf() {
+	local ndk=${ANDROID_NDK_HOME:-}
+	if [ -z "$ndk" ]; then
+		local sdk=${ANDROID_HOME:-} dir newest
+		if [ -z "$sdk" ]; then
+			case $(uname -s) in
+			Darwin) sdk=${HOME:-}/Library/Android/sdk ;;
+			*)      sdk=${HOME:-}/Android/Sdk ;;
+			esac
+		fi
+		# The NDK directories are named by version, such as 29.0.14033849.
+		newest=$(for dir in "$sdk"/ndk/*/; do
+			if [ -d "$dir" ]; then basename "$dir"; fi
+		done | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+		[ -n "$newest" ] || return 0
+		ndk=$sdk/ndk/$newest
+	fi
+
+	local candidate
+	for candidate in "$ndk"/toolchains/llvm/prebuilt/*/bin/llvm-readelf; do
+		if [ -x "$candidate" ]; then
+			echo "$candidate"
+			return 0
+		fi
+	done
+}
+
 readelf=${READELF:-}
 if [ -z "$readelf" ]; then
-	readelf=$(command -v readelf || command -v llvm-readelf || true)
+	readelf=$(command -v readelf || command -v llvm-readelf || ndk_readelf)
 fi
 if [ -z "$readelf" ]; then
-	echo "error: readelf or llvm-readelf is required (or set READELF)" >&2
+	echo "error: no readelf found: put readelf or llvm-readelf on PATH, set READELF, or set ANDROID_NDK_HOME to an NDK" >&2
 	exit 2
 fi
 
@@ -39,7 +72,11 @@ fail() {
 	failed=1
 }
 
-actual_abis=$(find "$tmp/jni" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | sort)
+# An AAR without jni/ has no ABIs, which the comparison below reports.
+actual_abis=
+if [ -d "$tmp/jni" ]; then
+	actual_abis=$(find "$tmp/jni" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
+fi
 if [ "$actual_abis" != "$expected_abis" ]; then
 	fail "ABIs are [$(echo $actual_abis)], expected [$(echo $expected_abis)]"
 fi
