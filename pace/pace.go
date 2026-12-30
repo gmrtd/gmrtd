@@ -51,6 +51,7 @@ import (
 // document's EF.CardAccess and an MRZi or CAN password. Create one with NewPace.
 type Pace struct {
 	keyGeneratorEc func(*cryptoutils.Curve) (cryptoutils.EcKeypair, error)
+	randomBytes    cryptoutils.RandomBytesFn
 	nfcSession     *iso7816.NfcSession
 	document       *document.Document
 	password       *password.Password
@@ -72,6 +73,7 @@ type paceCamEvidence struct {
 func NewPace(nfc *iso7816.NfcSession, doc *document.Document, pass *password.Password) *Pace {
 	var pace Pace
 	pace.keyGeneratorEc = (*cryptoutils.Curve).GenerateKey
+	pace.randomBytes = cryptoutils.RandomBytes
 	pace.nfcSession = nfc
 	pace.document = doc
 	pace.password = pass
@@ -84,7 +86,7 @@ type PACEMapping int
 const (
 	// GM is Generic Mapping.
 	GM PACEMapping = iota
-	// IM is Integrated Mapping, which this package does not implement.
+	// IM is Integrated Mapping, which this package implements for ECDH only.
 	IM
 	// CAM is Chip Authentication Mapping: Generic Mapping plus chip authentication.
 	CAM
@@ -240,8 +242,8 @@ func usablePaceInfo(paceInfo *document.PaceInfo) (*PaceConfig, *DomainParams, er
 	}
 
 	// rejected here, rather than in DoPACE, so no PACE command is sent for a mapping we can't complete
-	if config.mapping == IM {
-		return nil, nil, fmt.Errorf("[usablePaceInfo] %w: PACE-IM not implemented", ErrPACEUnsupportedLocally)
+	if config.mapping == IM && !isEcdhIm(config.oid) {
+		return nil, nil, fmt.Errorf("[usablePaceInfo] %w: PACE-IM (DH) not implemented", ErrPACEUnsupportedLocally)
 	}
 
 	if paceInfo.ParameterId == nil {
@@ -254,6 +256,12 @@ func usablePaceInfo(paceInfo *document.PaceInfo) (*PaceConfig, *DomainParams, er
 			return nil, nil, fmt.Errorf("%w: %w", ErrPACEUnsupportedLocally, err)
 		}
 		return nil, nil, err
+	}
+
+	if config.mapping == IM {
+		if err = checkIntegratedMappingCurve(params.ec); err != nil {
+			return nil, nil, fmt.Errorf("[usablePaceInfo] parameterId %d: %w", params.id, err)
+		}
 	}
 
 	return config, params, nil
@@ -849,8 +857,9 @@ func (pace *Pace) doGenericMappingGmCam(paceConfig *PaceConfig, domainParams *Do
 }
 
 // DoPACE selects the highest-weighted PACE configuration this package can perform from
-// EF.CardAccess and runs PACE with it. Only ECDH Generic Mapping and Chip Authentication
-// Mapping are implemented. If the chip rejects an extended Le, PACE is restarted once.
+// EF.CardAccess and runs PACE with it. Generic Mapping, Integrated Mapping and Chip
+// Authentication Mapping are implemented, all for ECDH only. If the chip rejects an extended
+// Le, PACE is restarted once.
 //
 // On success it installs secure messaging on the NFC session and returns a result with
 // Success, Oid and ParameterId set. For CAM it also reads EF.CardSecurity if not already
@@ -963,13 +972,14 @@ func (pace *Pace) runProtocol(paceConfig *PaceConfig, domainParams *DomainParams
 	return camEvidence, nil
 }
 
-// doMapping performs the nonce mapping and key agreement for the selected mapping type. Only
-// GM/CAM are implemented; selectPaceConfig never selects anything else, but an unexpected
-// mapping must still error rather than let DoPACE report success.
+// doMapping performs the nonce mapping and key agreement for the selected mapping type. An
+// unexpected mapping must error rather than let DoPACE report success.
 func (pace *Pace) doMapping(paceConfig *PaceConfig, domainParams *DomainParams, s []byte) (*paceCamEvidence, error) {
 	switch paceConfig.mapping {
 	case GM, CAM:
 		return pace.doGenericMappingGmCam(paceConfig, domainParams, s)
+	case IM:
+		return nil, pace.doIntegratedMapping(paceConfig, domainParams, s)
 	default:
 		return nil, fmt.Errorf("[doMapping] unsupported PACE mapping (%d)", paceConfig.mapping)
 	}

@@ -90,9 +90,22 @@ func TestCurves(t *testing.T) {
 			t.Errorf("%s: fieldSize = %d, orderSize = %d", tc.name, c.fieldSize, c.orderSize)
 		}
 
+		// the base point satisfies y² = x³ + ax + b
+		a, b := c.Coefficients()
+		rhs := new(big.Int).Mul(c.params.Gx, c.params.Gx)
+		rhs.Add(rhs, a).Mul(rhs, c.params.Gx).Add(rhs, b).Mod(rhs, c.Prime())
+		if lhs := new(big.Int).Mul(c.params.Gy, c.params.Gy); lhs.Mod(lhs, c.Prime()).Cmp(rhs) != 0 {
+			t.Errorf("%s: base point does not satisfy the equation with the coefficients", tc.name)
+		}
+
 		// callers may change what they are given without changing the curve
 		c.Prime().SetInt64(1)
 		c.Order().SetInt64(1)
+		a.SetInt64(1)
+		b.SetInt64(1)
+		if a, b = c.Coefficients(); a.BitLen() == 1 || b.BitLen() == 1 {
+			t.Errorf("%s: changing the result of Coefficients changed the curve", tc.name)
+		}
 		if c.Prime().BitLen() != tc.fieldBits || c.OrderBits() != tc.orderBits {
 			t.Errorf("%s: changing the result of Prime or Order changed the curve", tc.name)
 		}

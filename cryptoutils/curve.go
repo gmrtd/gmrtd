@@ -39,6 +39,7 @@ type Curve struct {
 type curveGroup interface {
 	Name() string
 	Elliptic() elliptic.Curve
+	A() *big.Int
 	Validate(p []byte) error
 	Add(p, q []byte) ([]byte, error)
 	ScalarMult(p, k []byte) ([]byte, error)
@@ -176,6 +177,11 @@ func (c *Curve) String() string {
 // Prime returns the prime p of the field that the curve is defined over.
 func (c *Curve) Prime() *big.Int {
 	return new(big.Int).Set(c.prime)
+}
+
+// Coefficients returns the coefficients a and b of the curve equation y² = x³ + ax + b.
+func (c *Curve) Coefficients() (a, b *big.Int) {
+	return c.group.A(), new(big.Int).Set(c.params.B)
 }
 
 // Order returns the order n of the curve's base point.

@@ -158,6 +158,11 @@ func (c *Curve) Elliptic() elliptic.Curve {
 	return c.curve
 }
 
+// A returns the coefficient a of the curve equation, which is p - 3 for every NIST curve.
+func (c *Curve) A() *big.Int {
+	return new(big.Int).Sub(c.curve.Params().P, big.NewInt(3))
+}
+
 // Validate returns an error unless p is the uncompressed encoding of a point on the curve.
 func (c *Curve) Validate(p []byte) error {
 	return c.group.validate(p)

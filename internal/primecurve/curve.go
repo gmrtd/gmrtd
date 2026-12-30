@@ -247,6 +247,11 @@ func (c *Curve) Name() string {
 	return c.params.Name
 }
 
+// A returns the coefficient a of the curve equation.
+func (c *Curve) A() *big.Int {
+	return new(big.Int).Set(c.a)
+}
+
 // Validate returns an error unless p is the uncompressed encoding of a point on the curve.
 func (c *Curve) Validate(p []byte) error {
 	_, err := c.decode(p)
