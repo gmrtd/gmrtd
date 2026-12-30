@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/gmrtd/gmrtd/compare/v1.15.0...v1.16.0) (2026-12-30)
+
+
+### Features
+
+* detect documents signed with a known compromised key ([#687](https://github.com/gmrtd/gmrtd/issues/687)) ([e44e13d](https://github.com/gmrtd/gmrtd/commit/e44e13dfa38c6bf9b89ca9bbf9d85bf86ae24574))
+
 ## [1.15.0](https://github.com/gmrtd/gmrtd/compare/v1.14.0...v1.15.0) (2026-12-25)
 
 
