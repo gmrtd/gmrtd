@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/gmrtd/gmrtd/compare/v1.16.0...v1.17.0) (2026-12-30)
+
+
+### Features
+
+* **csca:** update to latest NL CSCA master-list, dated 21/12/2026 (fixes [#690](https://github.com/gmrtd/gmrtd/issues/690)) ([#691](https://github.com/gmrtd/gmrtd/issues/691)) ([62223b5](https://github.com/gmrtd/gmrtd/commit/62223b53c882a7de0169acb99e1a24fcd761f520))
+
 ## [1.16.0](https://github.com/gmrtd/gmrtd/compare/v1.15.0...v1.16.0) (2026-12-30)
 
 
