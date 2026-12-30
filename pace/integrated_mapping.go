@@ -75,21 +75,16 @@ func (paceConfig *PaceConfig) integratedMappingRandom(s, t []byte, p *big.Int) (
 	}
 
 	key, err := paceConfig.imEncrypt(t, s)
+
+	var x, xi []byte
+	for err == nil && len(x)*8 < p.BitLen()+64 {
+		if xi, err = paceConfig.imEncrypt(key, c1); err == nil {
+			x = append(x, xi...)
+			key, err = paceConfig.imEncrypt(key, c0)
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("[integratedMappingRandom] %w", err)
-	}
-
-	var x []byte
-	for len(x)*8 < p.BitLen()+64 {
-		xi, err := paceConfig.imEncrypt(key, c1)
-		if err != nil {
-			return nil, fmt.Errorf("[integratedMappingRandom] %w", err)
-		}
-		x = append(x, xi...)
-
-		if key, err = paceConfig.imEncrypt(key, c0); err != nil {
-			return nil, fmt.Errorf("[integratedMappingRandom] %w", err)
-		}
 	}
 
 	out := new(big.Int).SetBytes(x)

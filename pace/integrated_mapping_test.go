@@ -356,6 +356,11 @@ func TestIntegratedMappingErrors(t *testing.T) {
 		}
 	}
 
+	unknownCipher := &PaceConfig{mapping: IM, cipher: -1, keyLengthBits: 128}
+	if _, err := unknownCipher.integratedMappingRandom(icaoImNonceS, icaoImNonceT, ec.Prime()); err == nil {
+		t.Error("error expected for an unknown cipher")
+	}
+
 	// t = 0, 1 and -1 have no point encoding
 	for _, element := range []*big.Int{new(big.Int), big.NewInt(1), new(big.Int).Sub(ec.Prime(), big.NewInt(1))} {
 		if _, err := integratedMappingPoint(element, ec); err == nil {
@@ -365,6 +370,20 @@ func TestIntegratedMappingErrors(t *testing.T) {
 
 	if _, err := integratedMappingPoint(big.NewInt(2), cryptoutils.P224()); err == nil {
 		t.Error("error expected for P-224")
+	}
+}
+
+// TestMapNonceImEcDhRejectsCurve covers a curve without a point encoding, which selectPaceConfig
+// never selects for the Integrated Mapping.
+func TestMapNonceImEcDhRejectsCurve(t *testing.T) {
+	var chip iso7816.MockTransceiver
+	chip.AddReqRsp(icaoImSession[2][0], icaoImSession[2][1])
+	pace := icaoIm.newPace(t, &chip)
+	config := mustPaceConfig(t, oid.OidPaceEcdhImAesCbcCmac128.String())
+
+	_, err := pace.mapNonceImEcDh(config, mustStandardisedDomainParams(t, 10), icaoImNonceS)
+	if err == nil || !strings.Contains(err.Error(), "P-224 cannot be used with the Integrated Mapping") {
+		t.Fatalf("expected P-224 to be rejected, got %v", err)
 	}
 }
 
