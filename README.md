@@ -222,6 +222,23 @@ For convenience and interoperability testing, gmrtd includes built-in CSCA trust
 
 Together these cover **130 countries**. These defaults can be replaced, extended, or disabled depending on your trust model.
 
+### Compromised signing keys
+gmrtd flags document signer certificates whose private keys are known to be compromised, whichever country issued them. A signature from such a key cannot show that a document is genuine. A flagged document is not necessarily forged: its holder may have a valid passport and should be offered another form of verification.
+
+After the signatures verify, every certificate in the chains of EF.SOD and EF.CardSecurity is checked, offline, in two ways:
+- **Built-in list** ([`compromised_keys.json`](compromisedkeys/compromised_keys.json)): matched by public key, or by issuer and serial number. If only the country and serial number match, that is reported as a possible match and doesn't affect the result.
+- **Close primes**: an RSA key made from two primes that are close together is rejected even if it isn't listed, since anyone can calculate its private key.
+
+By default Passive Authentication then fails with `passiveauth.ErrCertificateCompromised`. To accept such documents and only report the match, call `AllowCompromisedKeys()` on the reader, or `WithCompromisedKeysAllowed()` on the verifier (also in `mobile`), or use `passiveauth.PassiveAuthWithConfig`. Either way `Summary().PassiveAuth.CompromisedKeyCheck` (mobile: `passiveAuth.compromisedKeyCheck` in `SummaryJson()`) has the status, the date of the list, and for each match the reason, the source and how it was verified:
+
+| Status | Meaning |
+|---|---|
+| `COMPROMISED` | The key is known to be compromised |
+| `POSSIBLE_MATCH` | Only the country and serial number match an entry |
+| `NOT_LISTED` | Nothing matched. This doesn't mean that the certificate hasn't been revoked |
+
+This is not a revocation check: gmrtd doesn't process certificate revocation lists. A key is only listed when we have confirmed ourselves both that a CSCA in the trust store issued the certificate and that the key is weak. If you think an entry is wrong or missing, please open an issue.
+
 ### Showing the trust chain
 `DocumentEx.Summary().PassiveAuth` (mobile: `Document.SummaryJson()`, under `passiveAuth`) describes the Passive Authentication result for display: the status (`VERIFIED`, `FAILED` or `NOT_PERFORMED`), the error, and for EF.SOD and EF.CardSecurity the certificate chain. Each certificate has its role (`DOCUMENT_SIGNER`, `CSCA` or `CSCA_LINK`), subject, issuer, validity, key type, signature algorithm, serial number, SKI/AKI and SHA-256 fingerprint. The same table appears in the HTML report produced by `gmrtd-reader` and `gmrtd-verify`.
 

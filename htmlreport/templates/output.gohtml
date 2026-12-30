@@ -687,6 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <h2>Passive Authentication</h2>
 {{with .Summary.PassiveAuth}}
 <p>Status: <b>{{.Status}}</b>{{if .Error}} - {{.Error}}{{end}}</p>
+{{template "compromisedKeys" .CompromisedKeyCheck}}
 <h3>SOD</h3>
 {{template "trustChain" .Sod}}
 {{if .CardSecurity}}

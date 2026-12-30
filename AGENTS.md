@@ -58,7 +58,7 @@ Go version: 1.26.10+ (see `go.mod`, `go-version-file: go.mod` in CI).
 nightly against `FuzzXxx` targets in every package that consumes untrusted
 bytes (`tlv`, `mrz`, `cms`, `iso7816`, `cryptoutils`, `document` and its
 `iso19794`/`iso39794` subpackages, `bac`, `pace`, `chipauth`, `activeauth`,
-`verifier`, `internal/primecurve`), one `<pkg>/fuzz_test.go` per package, separate from the
+`verifier`, `internal/primecurve`, `compromisedkeys`), one `<pkg>/fuzz_test.go` per package, separate from the
 hand-written `_test.go` files. It's informational-only (doesn't
 gate PRs) since each target needs real wall-clock time.
 
@@ -95,6 +95,7 @@ Low-level → high-level:
 | `bac`, `pace`, `chipauth`, `activeauth` | ICAO access-control and authentication protocols |
 | `document` | LDS data structures: EF.COM/EF.SOD/CardAccess/CardSecurity/EF.DIR, DG1–DG16, CBOR (de)serialisation |
 | `passiveauth`, `verifier` | SOD-based passive authentication; offline verification from a serialised document |
+| `compromisedkeys` | Keys known to be compromised: the built-in list, with sources and verification, and the close-primes test; used by `passiveauth` |
 | `cryptoutils` | Crypto primitives shared across the above, including `Curve`, the elliptic curves the protocols run on |
 | `internal/primecurve` | The Brainpool (RFC 5639) and NIST P-192 elliptic curves, which the standard library lacks |
 | `internal/nistcurve` | NIST P-224 to P-521 with the same operations, on `filippo.io/nistec` and `crypto/ecdsa` |

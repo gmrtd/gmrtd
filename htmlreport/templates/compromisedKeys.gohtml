@@ -1,0 +1,45 @@
+{{define "compromisedKeys"}}
+{{with .}}
+{{if eq .Status "COMPROMISED"}}
+<p><b>&#9888; Compromised signing key.</b> The private key of a certificate below is known to be compromised, so anyone may have signed this data. The document is not necessarily forged: its holder may have a genuine one and should be offered another form of verification.</p>
+{{else if eq .Status "POSSIBLE_MATCH"}}
+<p><i>Possible match with a compromised signing key: only the country and serial number are the same, which can be a coincidence.</i></p>
+{{else}}
+<p><i>No certificate below is in gmrtd's list of compromised keys ({{.ListUpdated}}). This does not mean that they have not been revoked.</i></p>
+{{end}}
+{{if .Matches}}
+<div>
+<table class="striped">
+  <thead>
+    <tr>
+      <th>Status</th>
+      <th>Matched by</th>
+      <th>Certificate (SHA-256)</th>
+      <th>Reason</th>
+      <th>Source</th>
+      <th>Verification by gmrtd</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{- range .Matches}}
+    <tr>
+      <td>{{.Status}}</td>
+      <td>{{.MatchedBy}}</td>
+      <td>{{.FingerprintSHA256}}</td>
+      {{- with .Entry}}
+      <td>{{.Summary}}</td>
+      <td>{{range .Sources}}<div><a href="{{.URL}}">{{.Name}}</a>, {{.Published}}</div>{{end}}</td>
+      <td>{{range .Verification}}<div>{{.Check}}: {{.Result}} ({{.Date}})</div>{{end}}</td>
+      {{- else}}
+      <td>RSA key is the product of two close primes, so its private key can be calculated</td>
+      <td>Not listed</td>
+      <td>Found by testing the key of this document</td>
+      {{- end}}
+    </tr>
+    {{- end}}
+  </tbody>
+</table>
+</div>
+{{end}}
+{{end}}
+{{end}}

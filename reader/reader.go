@@ -91,7 +91,8 @@ var dgToFileId = map[int]uint16{
 // Reader is not safe for concurrent use: it is a single-use, single-goroutine
 // object for driving one document read. The mu mutex guards the mutable
 // configuration fields below (set via SkipPace/SkipImages/
-// AllowBacFallbackOnPaceError/RequireAuthenticDocument/WithAAChallenge) and serialises ReadDocument, so
+// AllowBacFallbackOnPaceError/RequireAuthenticDocument/AllowCompromisedKeys/WithAAChallenge)
+// and serialises ReadDocument, so
 // a Reader that is accidentally shared and called from multiple goroutines
 // fails safe (calls queue up) rather than corrupting the Go heap - see
 // mobile.Reader for the same concern one layer up, which is where callers are
@@ -106,6 +107,7 @@ type Reader struct {
 	skipImages                  bool // skip image DGs (DG2, DG7)
 	allowBacFallbackOnPaceError bool // permit BAC after a recorded PACE error
 	requireAuthenticDocument    bool // fail ReadDocument unless the document is verifiably authentic
+	allowCompromisedKeys        bool // accept documents signed with a key known to be compromised
 	aaChallenge                 []byte
 }
 
@@ -179,6 +181,17 @@ func (reader *Reader) RequireAuthenticDocument() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	reader.requireAuthenticDocument = true
+}
+
+// AllowCompromisedKeys configures the reader to accept documents signed with a key that is
+// known to be compromised (see package compromisedkeys). Anyone may have forged such a
+// document, so by default Passive Authentication fails with
+// passiveauth.ErrCertificateCompromised. The match is reported either way, in
+// PassiveAuthSummary.CompromisedKeyCheck, which the caller should then act on.
+func (reader *Reader) AllowCompromisedKeys() {
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	reader.allowCompromisedKeys = true
 }
 
 // WithAAChallenge sets a caller-supplied 8-byte RND.IFD challenge for Active
@@ -541,7 +554,8 @@ func performPassiveAuthentication(reader *Reader, state *ReaderState) error {
 	// perform passive authentication
 	// NB errors are just recorded at this point
 	reader.reportPhase(STATUS_PHASE_PASSIVE_AUTHENTICATION)
-	state.docEx.Session.PassiveAuthResult, state.docEx.Session.PassiveAuthErr = passiveauth.PassiveAuth(&state.docEx.Document, reader.cscaCertPool)
+	state.docEx.Session.PassiveAuthResult, state.docEx.Session.PassiveAuthErr = passiveauth.PassiveAuthWithConfig(
+		&state.docEx.Document, reader.cscaCertPool, passiveauth.Config{AllowCompromisedKeys: reader.allowCompromisedKeys})
 	return nil
 }
 

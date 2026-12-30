@@ -1,0 +1,1165 @@
+{
+  "updated": "2026-12-30",
+  "entries": [
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "1075D04C83EDC4CC",
+      "publicKeySha256": "D381608A910960586D45689309DCD000982AFFF2ABC9DF80149A4F64353D2CA9",
+      "certificateSha256": "3709CA84C0F43652849C87E3972478F0A7A7F911325000C3C27D7B0B763BD7CC",
+      "notBefore": "2023-01-01",
+      "notAfter": "2033-08-26",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "136857CCCB1BB981",
+      "publicKeySha256": "79229A69E18B913B6C4C31E6958F5E0330755C9ECCD5738AB67DC92EBF75436F",
+      "certificateSha256": "B99ABC5AF8629EE14BF88353A9250E21214FF93211C3E464857FE449DD303161",
+      "notBefore": "2024-05-30",
+      "notAfter": "2035-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "146D74F68242DDD0",
+      "publicKeySha256": "DCD56A46E91BB38AFE90CE5221F0CB68721E2B09852B3FD4F96B84B210BFFC84",
+      "certificateSha256": "8ECA985B1689D14C523DC63999299166D63E91F38E1CB982C9CA94D1B4D2E802",
+      "notBefore": "2020-01-20",
+      "notAfter": "2030-09-14",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "14CC5C672C70F037",
+      "publicKeySha256": "7A53457FC82A58E0BA06B9E656E544ABB202B285C0F2D030B86CA392646B6FB8",
+      "certificateSha256": "32E0CBBD22A39FB4FFEC7A8D20AADB30624D519146BD03CC8C58540DF8DBE6D7",
+      "notBefore": "2018-06-23",
+      "notAfter": "2029-02-15",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "178D3FCCF9A76715",
+      "publicKeySha256": "8A655C1695219E9A038C4FDA6E2637E3A600199A8B2DA86CC1CFE3D28EAEAFF7",
+      "certificateSha256": "F6B680492D6CE8611797B3DF09EED313628E4AAFA2017213FA5760CB7B95E7F3",
+      "notBefore": "2025-06-13",
+      "notAfter": "2036-02-06",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 839FBF3A9CDC566916869641A0D354F0521B9FBB in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "19D41830C3077A79",
+      "publicKeySha256": "2241AF99597A05995CD1D47E2F5778DA983D243B2018D3873C099EEBD571E4F4",
+      "certificateSha256": "7D13D6E5C6A8CD5E7C16E8930516B3FE35BEC3740598F6BB323CE878DFEF9400",
+      "notBefore": "2019-01-21",
+      "notAfter": "2029-09-15",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "1C8CEA26DD91B7C6",
+      "publicKeySha256": "4506822B3D1FCA8129ADA22362651AF3A06CD67BAA73DC9DD4044425406FBC55",
+      "certificateSha256": "4171A7A571122DA7B48AC65F04B256E95D6A38A14A76123A6F29223DC48E09C6",
+      "notBefore": "2024-05-30",
+      "notAfter": "2035-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "1C973C19CC5E6272",
+      "publicKeySha256": "00A9DFE1DA53033009B6A0C2B5FA246329FA482E58865F25D94B28538D052646",
+      "certificateSha256": "BADE8EBE48B6D87E680CF172AC7D854CA3BD970EE3DD48368C22E90D2B5AF573",
+      "notBefore": "2018-01-28",
+      "notAfter": "2028-09-22",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "1F0053CE6766A0EB",
+      "publicKeySha256": "34147F3A7A6AD4AB8CB36026119414D289CADA73A86D23690AF98200EC55BF9D",
+      "certificateSha256": "8EBF0CCEF70A727A52640730AA6C54BF05E7CDE251B269C3C6289BF50D466CB6",
+      "notBefore": "2019-01-24",
+      "notAfter": "2029-09-18",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "1F89706EE06852FB",
+      "publicKeySha256": "80ED025DCA5EC3B469E40A6944D71D952D32F1FEDDDE4DF93283B63099629EFF",
+      "certificateSha256": "F6C9D1AA366D19B2016556BE8A228424DCAA87022E4935F1061FE69D9935C1DF",
+      "notBefore": "2019-05-31",
+      "notAfter": "2030-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "21BDA1146B299D9B",
+      "publicKeySha256": "765E6D9DE72DE45E292582984C83C0DA6F30BA2B4E19E654BF1AC48728BD24B4",
+      "certificateSha256": "7658F37309792ED64C4B76FFD1F5B690861CB58E1DEB33A3663688F21F0B8275",
+      "notBefore": "2020-05-26",
+      "notAfter": "2031-01-19",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "226F0CDA63F6CC87",
+      "publicKeySha256": "FDCF5F2CB7FA65E133BACDCBA4C48A15DB0B7F529C69C14C387DE620DE160CB5",
+      "certificateSha256": "181A1F6006F9C09EEAB9D81A056FA0AA1EF321E3FB405C41D4A74F023815A070",
+      "notBefore": "2019-05-31",
+      "notAfter": "2030-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "25433A8FB0E616B8",
+      "publicKeySha256": "76787EF81F54FEB1BBAE186F78F4AD7F7B0A103B439E4F1D115036D0B3307340",
+      "certificateSha256": "ECC0EA96C9D661C91B0A21B0E484FA7094D3FECCB78377CAF2D13EBD2B5B3E3C",
+      "notBefore": "2017-04-10",
+      "notAfter": "2027-12-04",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "27F6BC1F57BD2EC9",
+      "publicKeySha256": "DE67D31673D3BB75F735F99C923749D08E781CFD7E67679F482237C5D7EEA4C2",
+      "certificateSha256": "B23470431923791E8C21E9B09C158FB6A0E5557F831041EFFEFB72CA83C4E6F2",
+      "notBefore": "2017-12-13",
+      "notAfter": "2028-08-07",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "28AA8621733BB6A1",
+      "publicKeySha256": "059A92665CD82F9E0982E901005E78564110C2EBBFB6041EBCB598501884B061",
+      "certificateSha256": "9107DAC050B7A2A2C8B0E2DA2B6BB8D14B65AF45920C14BDF7317CDF7FE22AFD",
+      "notBefore": "2020-07-31",
+      "notAfter": "2031-03-26",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "2945F906529705F6",
+      "publicKeySha256": "63A2613303E2D753E204D854858C86B7F64ACA76AC0D90A8705790F36A9DA6DA",
+      "certificateSha256": "79B9019565C3AC73F1839034387C3346C76720907026ED7F2C24470BBB373EF1",
+      "notBefore": "2017-12-15",
+      "notAfter": "2028-05-11",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "2B85E4B83773FFBE",
+      "publicKeySha256": "6C7BA3F44B99336EF3C52205EEDB2798235D08FB8DDE55760C874D9D3CB8FF6C",
+      "certificateSha256": "49EE08FE0FE6DE958CF53B4CC441B25C49F9830A24AAB76FDEE0EB68E7CF4FEA",
+      "notBefore": "2024-09-12",
+      "notAfter": "2035-05-08",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "2EFE655C38E0E0B5",
+      "publicKeySha256": "CDC7A0707AF39BF8B35FFDD927044AD21D91ABBCB109586D32319984EE7447C6",
+      "certificateSha256": "038122FA73F46135770D0B7E9E46235735EA4990305250771FEB6BC501095E0C",
+      "notBefore": "2018-01-28",
+      "notAfter": "2028-09-22",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "327599C95CA7D131",
+      "publicKeySha256": "952E73B4C0E352C82DEB8A53AFE284B13019971276D9A3E1D9E0F51A9B68CD9C",
+      "certificateSha256": "030C0A3B2E9B881E2B4D8A481425610FB98FABF5D554E70028C6D9471A0DBD68",
+      "notBefore": "2024-06-15",
+      "notAfter": "2035-02-08",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "33E65D11A18B9C5E",
+      "publicKeySha256": "4656945E11FC278C7EA87F7A425AD44EBC03D66BAD972F89D00BEEE63B5C9FCD",
+      "certificateSha256": "FFD4FE2EC045D20F53C6C2FDE2F0C1F5BEB09A072CE23A32458B5B46B72FCBE0",
+      "notBefore": "2018-10-26",
+      "notAfter": "2029-06-20",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "33E7B6FAA0176652",
+      "publicKeySha256": "9CFFB33A5A079489C47ED42485B3E1A2BB4ADD78ABBF283D8167AF8C7D4BB745",
+      "certificateSha256": "F748BA48FDB8C550A605FF8468A801A1DA7C31B21175059A5666A90C0421A6E5",
+      "notBefore": "2024-05-15",
+      "notAfter": "2035-01-08",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "3448B76A46D00AC4",
+      "publicKeySha256": "4A3358866462A1F0525787573298A4D932AF9C90B71AF5C315D385081F36CB82",
+      "certificateSha256": "4AF04A6E504065E17F86861767DEC2B86501C190EE3DFF40E719E7F8F19CAD4C",
+      "notBefore": "2024-09-13",
+      "notAfter": "2035-05-09",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "35DC5A6EC7F04FBC",
+      "publicKeySha256": "6DA02DCDFCBCC30AAAEC5A6036CE4B6D7A357B01EE9FF937BA4F60415B5E1A5C",
+      "certificateSha256": "DF56DC2E2A9ACC56BB43D7F1EFEDC0ABD86667AA57E6541E7DFE6D492DBB3B0C",
+      "notBefore": "2016-05-04",
+      "notAfter": "2026-12-28",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "363EBC21DFB2063A",
+      "publicKeySha256": "96D4E9047A43E621AF91C685F091E3E71F5E8EE137712F0DFC86F6013FB6B285",
+      "certificateSha256": "B6546A08C5B11A45A14D208F5553E8B87CECAFCDDCF6EED850033F8D3D760218",
+      "notBefore": "2024-09-13",
+      "notAfter": "2035-05-09",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "37C9F71BB450CB06",
+      "publicKeySha256": "2529E1816E75D024B8769E86768C60A3EBF223664EBF24868C75FE24E9BB90C9",
+      "certificateSha256": "63F92FF7CD222BD234659B183D983650CA7D5682984B4493CE7554A6009F22CB",
+      "notBefore": "2019-02-27",
+      "notAfter": "2029-10-22",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "38211A8BD9E0833D",
+      "publicKeySha256": "11BD44C4305DB8CA1F78A257FC2E8E5455D6C5E9153DE09CB5D8AA83AF90973C",
+      "certificateSha256": "8BDBC7BA95F5ACEB03DD8ADC632AE845A275742B17DDC8124B00D6E5B7DA1BE6",
+      "notBefore": "2018-03-01",
+      "notAfter": "2028-10-24",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "3CFE2E49F8C53766",
+      "publicKeySha256": "9928AE468247375A8BE5B373585E0C9B29395A52802B59AE43664EA64017A9DD",
+      "certificateSha256": "F85548CFBCAA9D324CA4D0F05B173000257F2BFE36572D92E0E5BA71FDE45052",
+      "notBefore": "2019-09-04",
+      "notAfter": "2030-04-29",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "3E012F1EB2CE6377",
+      "publicKeySha256": "A9D1C8D27049AB3E6D850C38311F833F983591775CF2BB3FA2E39F5828B3E22C",
+      "certificateSha256": "EC89BF9FA195AC76C4125A172B283571A687E59364998C3FB08313E674E24145",
+      "notBefore": "2020-07-31",
+      "notAfter": "2031-03-26",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "3F017AD3D9B6A16B",
+      "publicKeySha256": "977586BF10EC78C254747FE3127E06C0F9FF649ABC74772E5829DF2FED4FDB9A",
+      "certificateSha256": "F73C4443F0127F26F422EEDF852DBD5517C92B9F9D34E5F9010BCBEB0051D235",
+      "notBefore": "2018-10-26",
+      "notAfter": "2029-06-20",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "4225284F6AB3EB44",
+      "publicKeySha256": "FA0E2DE84FE54DDDCA66DD432658909BBFC8322F16527433C0D4D562A4ACC633",
+      "certificateSha256": "E9C99257431CE1AC92212F1313D3FBC01D556D6E05512FD269889D8D0FBC6596",
+      "notBefore": "2024-09-09",
+      "notAfter": "2035-05-05",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "42CDAF1FE1DAE616",
+      "publicKeySha256": "066C7B163D01A5AE8F769D6B3F78988F2C99E1CB6D048EC5E143B3D4821E5872",
+      "certificateSha256": "CCC44E88FBC0EF57CCC31336F6EE56F2EE2FE7791DB3558F256DC59308135D21",
+      "notBefore": "2023-08-22",
+      "notAfter": "2034-04-16",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "451CB37BA68CC39C",
+      "publicKeySha256": "8E8BABFE028491BAEFBE1D90432CB4644E477D6BA8170AB5514638DFBCF13DDE",
+      "certificateSha256": "8F69E315A596231943E1D6C249586D540D1FB6A3BD85C800B0759DBB5564CF12",
+      "notBefore": "2018-03-26",
+      "notAfter": "2028-11-18",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "48ED766772C961EF",
+      "publicKeySha256": "2637FF48D0D7B1E74BCF415C207B0F469929B76270BE91C06B8B46C0439FDCA6",
+      "certificateSha256": "4FBA67E73636595D9A0167EC52B4EECD478823B2CFCFE103A92382A932D40181",
+      "notBefore": "2021-12-01",
+      "notAfter": "2032-07-26",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "4EFBAE2B778F2AA5",
+      "publicKeySha256": "255035CD92228CEFFB6DFF58155EDB87E5737CB5D2E5BB0AB0DC9D943E825241",
+      "certificateSha256": "3209DA8023372E113E30A3F436D68188BEDDCF69E7FD6F5FE1138EBEB59BDBFD",
+      "notBefore": "2024-09-09",
+      "notAfter": "2035-05-05",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5081F88CA996F29F",
+      "publicKeySha256": "77DC05BACA1A0EE8E095803358E5F799C05C80481F535E56DF93A6964216237A",
+      "certificateSha256": "E44FD6CDF80CF182B33A53C3E7A12853F4B1D30FC34A4E443B501C2B4E831D1C",
+      "notBefore": "2018-04-17",
+      "notAfter": "2028-12-10",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "51CBEAC0CEFF0432",
+      "publicKeySha256": "FB44E9B0542C0138550BE096EE62191C029C6AF8777E6803FC3F807C99B86114",
+      "certificateSha256": "437C7AECD6CE96458182C5DE1492E91A5D879544E5591328DA7497920C1687BB",
+      "notBefore": "2018-10-27",
+      "notAfter": "2029-06-21",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "525F768FEF34058A",
+      "publicKeySha256": "F32415184E2883CC2D053254C74E2821AA5CD922EBC3672C52F13F222CC1F7AC",
+      "certificateSha256": "A7C1F1A5D2564D9380E18D4AFB39EC5E5F173DC77AB55FB23FBFA172C511F842",
+      "notBefore": "2019-01-21",
+      "notAfter": "2029-09-15",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "52DA0F975A1C2F29",
+      "publicKeySha256": "031BF56AFD6678D15050827619A8D4CF9422CEEF5B982CC384DF8700AD1B4106",
+      "certificateSha256": "23C2FE8ACEEF2625A1656B90C9E3245C42B4A53E2C990948B43449598C38AB5B",
+      "notBefore": "2021-12-06",
+      "notAfter": "2032-07-31",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "565B16AFF398235A",
+      "publicKeySha256": "632C14DF9CEC6DD1D3BF5ABBC30D179F1AE030A4BA0FB1EA9CF00A90A4501D8B",
+      "certificateSha256": "123C820AD809F59A6400E69B25DE856A96720E43C57557D3EA76BFBF3478079F",
+      "notBefore": "2020-05-26",
+      "notAfter": "2031-01-19",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "567FD32378C08FA2",
+      "publicKeySha256": "82E6C31ECCB0437BE61EF75A679AEE058DE9CEE667E56D9DD44BFE52D261BC05",
+      "certificateSha256": "11F0EE3013BE4214A88021E0D231F5F4FB90B8BDA98E9D00208ECE53691F9438",
+      "notBefore": "2018-03-01",
+      "notAfter": "2028-10-24",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5B29E47D9CA6BFF2",
+      "publicKeySha256": "2472F9B04F700094098761A9CD9F6C71100CC66B062566EB61F1906F855FE858",
+      "certificateSha256": "CD07FD8D367F07AAC318F9BA810AB05CE7E0EEAF917268E92AAEB412E19FDA63",
+      "notBefore": "2019-01-22",
+      "notAfter": "2029-09-16",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5CF050D7EC8F75FC",
+      "publicKeySha256": "B1C555714756BF7B1F3FD32778F58CC4447AF241D3D9633399B3A3E93A87745E",
+      "certificateSha256": "9F24E8CCE605CA4EE0E34686CB44B0C461B5934F8733905116F809AA35DAA010",
+      "notBefore": "2023-07-09",
+      "notAfter": "2034-03-03",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5E3FC24D8D1539BA",
+      "publicKeySha256": "F2BD20E3B819243987E4F67CE3B3D67E2DE28D92B341C6BEA88805A42A1FC040",
+      "certificateSha256": "25B8F3EA831E5E4830B474D82295EBE69701C8D4EB901BC5341A3745E6D684DE",
+      "notBefore": "2018-04-17",
+      "notAfter": "2028-12-10",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5E59113C37AE3289",
+      "publicKeySha256": "72AD24E8615360E4D404B09E5AD04AC16D3381B1EE6CAAFD35491CE056907875",
+      "certificateSha256": "BFC342404AFBF50A3C4E485A10D295FC2B4E09CCC9D26869163D4D74F1B58211",
+      "notBefore": "2019-09-04",
+      "notAfter": "2030-04-29",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5E8C6B3EF2A23C22",
+      "publicKeySha256": "721D2CA7DF64444AA1277CCDAD2ACA419397D0F124049886F6AED5B5D439DDBF",
+      "certificateSha256": "4FA0F45B6D98E44B547F64515732164DBEA54EF7FCC34E6B1966BC0A3B7AC8C2",
+      "notBefore": "2024-05-16",
+      "notAfter": "2035-01-09",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "5FEB71D375FC3830",
+      "publicKeySha256": "B9107F67BBD169214CBBCDAB61F04BF02A7D29C94CC61843B57F8BC8D7874A59",
+      "certificateSha256": "7D3F205105197ED82876BC6C9CF8387281ECF1EC5F4B88131C9F42344E396C5E",
+      "notBefore": "2021-12-01",
+      "notAfter": "2032-07-26",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "657744D3EF9CC699",
+      "publicKeySha256": "6ECFD734C7EB7ADCD73433C2EF624578A1047B50F1CE9AC096AE5DE31FFDC614",
+      "certificateSha256": "265FD9EC7471601CB2685946DCFDDF12DCBDA7C8542AFFB52428849C7970CE0E",
+      "notBefore": "2024-05-30",
+      "notAfter": "2035-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6673F8423566FE2A",
+      "publicKeySha256": "F321907B273E075A98C25B14ECA68E100F0C50E893B71E8015C86181EE038F68",
+      "certificateSha256": "B1D7208449236BE410CC79412CFD61D1B54DE3441BD53376BE7D94195BDDEAF3",
+      "notBefore": "2024-01-12",
+      "notAfter": "2034-09-06",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6A4E86F7082F1E1E",
+      "publicKeySha256": "8A8C0FF4792BE0644ABB91E8431589C66F5BFD425F548835DF7C4AEE2A122ED4",
+      "certificateSha256": "4D81F6C4416FA1DD1061B7B5FDCAA5AAC7AA8A333881B8108132211EAF4EBC30",
+      "notBefore": "2024-09-12",
+      "notAfter": "2035-05-08",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6AB1B957C315720F",
+      "publicKeySha256": "FDE8B219276AC8E277BCA07A117C2003D32409EEDB12BE6E9454E912A1F984F3",
+      "certificateSha256": "A5FEAE9628EA029DAF25710933FCDA58AD32B395976BFE2CB7007D26C4C52634",
+      "notBefore": "2018-10-27",
+      "notAfter": "2029-06-21",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UECgwSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLDBtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsMEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDDCpDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6CE446479F18CC57",
+      "publicKeySha256": "9F048D05011ACC45EE93277B0B4B158E421A96896AF50653FDA01C0B66602DC6",
+      "certificateSha256": "7ED4BC8AD3DF2F1089E96E117A43AB41F76CC580E46240A0A09C51BD01F09DA3",
+      "notBefore": "2017-04-10",
+      "notAfter": "2027-12-04",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 6B6226E45394F8FAFC75E9A787DDEAE8CDB64F93 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6D1825A7378A7908",
+      "publicKeySha256": "B6DA172197588D32972B6CAEF6F6EEAA0B8C97471318F297C65BC4618B2F9E79",
+      "certificateSha256": "165B850D8C2264AD5691565CBB4F376867CB017DD2D356289617F8488E46221D",
+      "notBefore": "2023-07-09",
+      "notAfter": "2034-03-03",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6D208BB76B39A194",
+      "publicKeySha256": "C005FA09E024BB37FF5FEB2B23475B5C73CF8450B4191DC9572E1A898852F13D",
+      "certificateSha256": "7A6DF63593DF6D7B942FC7C39B87E77F93819B091BED5242164D4D8A9BA78C40",
+      "notBefore": "2019-02-27",
+      "notAfter": "2029-10-22",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "6E560B451FC2595D",
+      "publicKeySha256": "00C7FC72491A7ACFD61D9B0230C934F679E7C35B12FBE3FA0910F0C239624946",
+      "certificateSha256": "38F0A110AD7AA5559AF4877F8F650B3E059459CAEBB6114E8D28E88A5A3F8334",
+      "notBefore": "2024-07-19",
+      "notAfter": "2035-03-14",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "76B037AACDF1585E",
+      "publicKeySha256": "C0CD614294ACC2F9910B8D234CC3AD761E54D3F50981EF852F3E82DF69CD7384",
+      "certificateSha256": "7020453B381467C62D2891456EF2E746AB531F49AF1166AED1093A71491C5B97",
+      "notBefore": "2021-02-16",
+      "notAfter": "2031-10-12",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "7B2BF45CFCB91B6E",
+      "publicKeySha256": "8F0B415BADBB30813C069C7103849010D2491FE5DE26C0D4A852F6E16CB076AA",
+      "certificateSha256": "C974DA5450F8AD1CF135D03ADD7E32E205CD001C63B8BC04F92C6A237A46DC02",
+      "notBefore": "2018-10-26",
+      "notAfter": "2029-06-20",
+      "reason": "keyCompromise",
+      "summary": "RSA key is the product of two close primes, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier A587528A4D42C40334C827F491A6F4AA6862F7E7 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "closePrimes", "result": "confirmed", "detail": "Recomputed from the public key", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "7CBD9289E56681C4",
+      "publicKeySha256": "AC09FEFE3237DC3C7E1A7136754048CDDDF13335FB0B82E68BAF7BC72C7FFF32",
+      "certificateSha256": "161B635E31879D26C48DE8806BE0A8CC260867AC813D38EE12D9D5D5AF3BEAE7",
+      "notBefore": "2025-06-13",
+      "notAfter": "2036-02-06",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier 839FBF3A9CDC566916869641A0D354F0521B9FBB in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    },
+    {
+      "country": "CN",
+      "issuer": "CN=China Passport Country Signing Certificate, OU=China Passport CA, OU=Ministry of Foreign Affairs, O=Chinese Government, C=CN",
+      "issuerDer": "MIGhMQswCQYDVQQGEwJDTjEbMBkGA1UEChMSQ2hpbmVzZSBHb3Zlcm5tZW50MSQwIgYDVQQLExtNaW5pc3RyeSBvZiBGb3JlaWduIEFmZmFpcnMxGjAYBgNVBAsTEUNoaW5hIFBhc3Nwb3J0IENBMTMwMQYDVQQDEypDaGluYSBQYXNzcG9ydCBDb3VudHJ5IFNpZ25pbmcgQ2VydGlmaWNhdGU=",
+      "serialNumber": "7F694CC39F232029",
+      "publicKeySha256": "9F953F9735AF6C22552463F6169C7FBFB5118EAA58DA89351663D4B3ACE2430F",
+      "certificateSha256": "EEF40604DFC7A2940885C0D46AF123F8398BC8F326F02241BC9A02B6B0950EF7",
+      "notBefore": "2024-05-30",
+      "notAfter": "2035-01-23",
+      "reason": "keyCompromise",
+      "summary": "RSA key shares a prime factor with another listed key, so its private key can be calculated; private key published",
+      "sources": [
+        {"type": "researcher", "name": "Hanno Böck", "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html", "published": "2026-12-28", "retrieved": "2026-12-30"}
+      ],
+      "verification": [
+        {"check": "issuerSignature", "result": "confirmed", "detail": "Signed by the CSCA with subject key identifier FB56F66665F4352DA058D3C05E3ECAFC810592B6 in gmrtd's trust store", "date": "2026-12-30"},
+        {"check": "sharedPrimeFactor", "result": "confirmed", "detail": "Recomputed from the public keys of the listed certificates", "date": "2026-12-30"}
+      ],
+      "added": "2026-12-30"
+    }
+  ]
+}

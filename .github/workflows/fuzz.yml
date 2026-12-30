@@ -112,6 +112,8 @@ jobs:
             name: FuzzSecureMessagingDecode
           - pkg: ./iso7816
             name: FuzzSecureMessagingDecodeSmRApduData
+          - pkg: ./compromisedkeys
+            name: FuzzCheck
           - pkg: ./cryptoutils
             name: FuzzISO9797Method2Unpad
           - pkg: ./cryptoutils
