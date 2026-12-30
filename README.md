@@ -214,6 +214,23 @@ Cloneability does not imply that the physical document can be trivially forged.
 
 By default `ReadDocument` only records chip authentication failures in the session. To get an error instead, call `RequireAuthenticDocument()` on the reader (`reader.Reader` or `mobile.Reader`): `ReadDocument` then fails with `reader.ErrDocumentNotAuthentic` when the data isn't trusted, or when AA, CA or PACE-CAM was attempted, or DG14 lists PACE-CAM, and none verified. DG14 is signed, unlike EF.CardAccess, which PACE is chosen from, so a clone can't hide PACE-CAM from this check if DG14 lists it; a document that lists PACE-CAM only in EF.CardAccess and EF.CardSecurity isn't covered. `SkipPace()` skips PACE-CAM with the rest of PACE, so only AA and CA count then. A document that offers none of them still passes, since its data is trusted. The rejected document is still returned with the error. gomobile bindings drop it, so iOS and Android apps get it from `mobile.Reader.RejectedDocument()` instead, for example to show the trust chain behind the rejection.
 
+# 👁 What to Show the Person Checking a Document
+Don't show only "passed" or "failed". Passive Authentication confirms that the chip's data was signed by the state that issued it and hasn't been changed. It can't tell whether the chip belongs in the booklet it was read from. A booklet printed to look like one country's passport can hold a chip with data that another country really signed.
+
+gmrtd rejects a chip whose issuing state (DG1) differs from the country of the certificate that signed it, but it never sees the printed document. Whoever checks the document has to make that comparison, so show them the chip's own data from `DocumentEx.Summary()` (mobile: `Document.SummaryJson()`):
+
+| Show | Field | Compare with |
+|---|---|---|
+| Issuing state | `IdentityAttributes.IssuingState` | The country on the cover and the data page |
+| Face image | `IdentityAttributes.FaceImages` | The person, and the printed photo |
+| Name, document number, dates and nationality | `IdentityAttributes` | The data page |
+| Signing country | `PassiveAuth.Sod.Chain` (`Country` of each certificate) | The issuing state |
+| Whether the chip was shown not to be a copy | `ChipAuthenticity` | Nothing: if no check succeeded, it could be a copy. See [Why Some Documents Are “Cloneable”](#-why-some-documents-are-cloneable) |
+
+- **Check `DataTrusted` first.** `IdentityAttributes` is filled in even when verification fails, and then nothing vouches for it.
+- **Label it as chip data.** If your app also scans the printed MRZ, keep the two apart, and don't fill gaps in one from the other.
+- **Say so when the face image is missing.** A read can skip images, and `DataTrusted` can still be true without one.
+
 # 🛡 CSCA Trust Stores
 For convenience and interoperability testing, gmrtd includes built-in CSCA trust anchors sourced from:
 - [Germany (DE)](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.html)
