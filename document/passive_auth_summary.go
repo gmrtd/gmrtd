@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/gmrtd/gmrtd/cms"
+	"github.com/gmrtd/gmrtd/compromisedkeys"
 )
 
 // PassiveAuthStatus is the Passive Authentication outcome reported in PassiveAuthSummary.
@@ -35,6 +36,10 @@ type PassiveAuthSummary struct {
 
 	Sod          *SignedObjectTrust `json:"sod,omitempty"`
 	CardSecurity *SignedObjectTrust `json:"cardSecurity,omitempty"` // nil when CardSecurity is absent
+
+	// CompromisedKeyCheck says whether the verified chains contain a key known to be
+	// compromised, in which case anyone may have signed the data. nil when no chain verified.
+	CompromisedKeyCheck *compromisedkeys.Result `json:"compromisedKeyCheck,omitempty"`
 }
 
 // SignedObjectTrust is the trust chain of one signed object (EF.SOD or EF.CardSecurity).
@@ -44,6 +49,9 @@ type PassiveAuthSummary struct {
 // document signer certificate(s) embedded in the object, if they can be identified. These are
 // chip-supplied and UNVERIFIED: they show who claims to have signed the data, never that it is
 // trustworthy.
+//
+// Verified only says that the signatures are valid. Check PassiveAuthSummary.Status before
+// relying on the data: a chain with a compromised key also verifies.
 type SignedObjectTrust struct {
 	Verified bool                    `json:"verified"`
 	Chain    []TrustChainCertificate `json:"chain,omitempty"`
@@ -75,6 +83,10 @@ func buildPassiveAuthSummary(doc *Document, session *Session, now time.Time) *Pa
 	}
 	if session.PassiveAuthErr != nil {
 		out.Error = session.PassiveAuthErr.Error()
+	}
+
+	if result != nil {
+		out.CompromisedKeyCheck = result.CompromisedKeyCheck
 	}
 
 	var sodChain, cardSecChain [][]byte

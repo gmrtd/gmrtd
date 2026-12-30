@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gmrtd/gmrtd/compromisedkeys"
 	"github.com/gmrtd/gmrtd/document"
 	"github.com/gmrtd/gmrtd/iso7816"
 	"github.com/gmrtd/gmrtd/tlv"
@@ -200,6 +201,56 @@ func TestGenerateWithSessionIdentityAttributesUntrusted(t *testing.T) {
 	}
 	if !strings.Contains(out, "Not cryptographically verified") {
 		t.Error("expected the untrusted-data warning when PassiveAuthResult.Success is false")
+	}
+}
+
+func TestGenerateCompromisedKeyCheck(t *testing.T) {
+	entry := &compromisedkeys.Entry{
+		Summary:      "RSA key <b>shares</b> a prime",
+		Sources:      []compromisedkeys.Source{{Name: "Researcher", URL: "https://example.com/report", Published: "2026-12-28"}},
+		Verification: []compromisedkeys.Verification{{Check: "issuerSignature", Result: "confirmed", Date: "2026-12-30"}},
+	}
+
+	testCases := []struct {
+		name    string
+		check   *compromisedkeys.Result
+		want    []string
+		notWant []string
+	}{
+		{"not checked", nil, nil, []string{"Compromised signing key", "list of compromised keys"}},
+		{"not listed", &compromisedkeys.Result{Status: compromisedkeys.STATUS_NOT_LISTED, ListUpdated: "2026-12-30"},
+			[]string{"list of compromised keys (2026-12-30)"}, []string{"Compromised signing key"}},
+		{"listed", &compromisedkeys.Result{Status: compromisedkeys.STATUS_COMPROMISED, Matches: []compromisedkeys.Match{
+			{Status: compromisedkeys.STATUS_COMPROMISED, MatchedBy: compromisedkeys.MATCHED_BY_PUBLIC_KEY, Entry: entry}}},
+			[]string{"Compromised signing key", "not necessarily forged", `<a href="https://example.com/report">Researcher</a>, 2026-12-28`,
+				"issuerSignature: confirmed (2026-12-30)", "&lt;b&gt;shares&lt;/b&gt;"}, nil},
+		{"close primes", &compromisedkeys.Result{Status: compromisedkeys.STATUS_COMPROMISED, Matches: []compromisedkeys.Match{
+			{Status: compromisedkeys.STATUS_COMPROMISED, MatchedBy: compromisedkeys.MATCHED_BY_CLOSE_PRIMES}}},
+			[]string{"Compromised signing key", "two close primes", "Not listed"}, nil},
+		{"possible match", &compromisedkeys.Result{Status: compromisedkeys.STATUS_POSSIBLE_MATCH, Matches: []compromisedkeys.Match{
+			{Status: compromisedkeys.STATUS_POSSIBLE_MATCH, MatchedBy: compromisedkeys.MATCHED_BY_COUNTRY_AND_SERIAL, Entry: entry}}},
+			[]string{"can be a coincidence"}, []string{"Compromised signing key"}},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf, err := Generate(&document.DocumentEx{Session: document.Session{
+				PassiveAuthResult: &document.PassiveAuthResult{CompromisedKeyCheck: tc.check}}}, nil)
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			// The JSON section repeats the check, so only look at the text before it.
+			out, _, _ := strings.Cut(buf.String(), "<h2>JSON</h2>")
+			for _, want := range tc.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("expected %q in the output", want)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(out, notWant) {
+					t.Errorf("did not expect %q in the output", notWant)
+				}
+			}
+		})
 	}
 }
 

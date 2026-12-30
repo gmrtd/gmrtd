@@ -31,9 +31,10 @@ import (
 type Verifier struct {
 	mu sync.Mutex
 
-	cscaCertPool  cms.CertPool
-	aaChallenge   []byte
-	trustedSource bool
+	cscaCertPool         cms.CertPool
+	aaChallenge          []byte
+	trustedSource        bool
+	allowCompromisedKeys bool
 }
 
 // NewVerifier returns a Verifier that performs Passive Authentication against cscaCertPool.
@@ -69,6 +70,18 @@ func (v *Verifier) WithTrustedSource() *Verifier {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.trustedSource = true
+	return v
+}
+
+// WithCompromisedKeysAllowed configures the verifier to accept documents signed with a key that is
+// known to be compromised (see package compromisedkeys). Anyone may have forged such a
+// document, so by default Passive Authentication fails with
+// passiveauth.ErrCertificateCompromised. The match is reported either way, in
+// PassiveAuthSummary.CompromisedKeyCheck, which the caller should then act on.
+func (v *Verifier) WithCompromisedKeysAllowed() *Verifier {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.allowCompromisedKeys = true
 	return v
 }
 
@@ -141,7 +154,8 @@ func (v *Verifier) verify(data []byte) (*document.DocumentEx, error) {
 		docEx.Session.Offline.AAChallengeBound = true
 	}
 
-	docEx.Session.PassiveAuthResult, docEx.Session.PassiveAuthErr = passiveauth.PassiveAuth(doc, v.cscaCertPool)
+	docEx.Session.PassiveAuthResult, docEx.Session.PassiveAuthErr = passiveauth.PassiveAuthWithConfig(
+		doc, v.cscaCertPool, passiveauth.Config{AllowCompromisedKeys: v.allowCompromisedKeys})
 
 	docEx.Session.DocumentVerifyErr = doc.Verify()
 

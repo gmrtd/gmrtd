@@ -169,6 +169,7 @@ type Reader struct {
 	skipImages                  bool
 	allowBacFallbackOnPaceError bool
 	requireAuthenticDocument    bool
+	allowCompromisedKeys        bool
 	aaChallenge                 []byte
 
 	// Keep completed results accessible while ReadDocument holds mu during callbacks.
@@ -268,6 +269,17 @@ func (r *Reader) RequireAuthenticDocument() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.requireAuthenticDocument = true
+}
+
+// AllowCompromisedKeys configures the reader to accept documents signed with a key
+// that is known to be compromised. Anyone may have forged such a document, so by
+// default Passive Authentication fails. Either way, SummaryJson reports the match
+// under passiveAuth.compromisedKeyCheck, where status is COMPROMISED, so a host app
+// can offer another form of verification: the holder may have a genuine document.
+func (r *Reader) AllowCompromisedKeys() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.allowCompromisedKeys = true
 }
 
 // RejectedDocument returns the Document from the most recent completed ReadDocument when
@@ -437,6 +449,10 @@ func (r *Reader) newGmrtdReader(nfc *iso7816.NfcSession, certPool cms.CertPool) 
 		gmrtdReader.RequireAuthenticDocument()
 	}
 
+	if r.allowCompromisedKeys {
+		gmrtdReader.AllowCompromisedKeys()
+	}
+
 	if r.aaChallenge == nil {
 		return gmrtdReader, nil
 	}
@@ -478,8 +494,9 @@ func OidDesc(oidStr string) string {
 type Verifier struct {
 	mu sync.Mutex
 
-	aaChallenge   []byte
-	trustedSource bool
+	aaChallenge          []byte
+	trustedSource        bool
+	allowCompromisedKeys bool
 }
 
 // NewVerifier returns a Verifier that verifies against the bundled CSCA master list.
@@ -523,16 +540,9 @@ func (v *Verifier) Verify(data []byte) (doc *Document, err error) {
 		return nil, fmt.Errorf("[Verify] getCscaCertPool error: %w", err)
 	}
 
-	gmrtdVerifier := verifier.NewVerifier(certPool)
-
-	if v.trustedSource {
-		gmrtdVerifier = gmrtdVerifier.WithTrustedSource()
-	}
-
-	if v.aaChallenge != nil {
-		if gmrtdVerifier, err = gmrtdVerifier.WithAAChallenge(v.aaChallenge); err != nil {
-			return nil, fmt.Errorf("[Verify] WithAAChallenge error: %w", err)
-		}
+	gmrtdVerifier, err := v.newGmrtdVerifier(certPool)
+	if err != nil {
+		return nil, fmt.Errorf("[Verify] %w", err)
 	}
 
 	docEx, err := gmrtdVerifier.Verify(data)
@@ -541,6 +551,26 @@ func (v *Verifier) Verify(data []byte) (doc *Document, err error) {
 	}
 
 	return &Document{documentEx: docEx}, nil
+}
+
+// newGmrtdVerifier builds the underlying verifier with this Verifier's options applied.
+func (v *Verifier) newGmrtdVerifier(certPool cms.CertPool) (*verifier.Verifier, error) {
+	gmrtdVerifier := verifier.NewVerifier(certPool)
+
+	if v.trustedSource {
+		gmrtdVerifier.WithTrustedSource()
+	}
+
+	if v.allowCompromisedKeys {
+		gmrtdVerifier.WithCompromisedKeysAllowed()
+	}
+
+	if v.aaChallenge != nil {
+		if _, err := gmrtdVerifier.WithAAChallenge(v.aaChallenge); err != nil {
+			return nil, fmt.Errorf("WithAAChallenge error: %w", err)
+		}
+	}
+	return gmrtdVerifier, nil
 }
 
 // WithTrustedSource declares that the evidence was captured by a trusted reader
@@ -553,6 +583,15 @@ func (v *Verifier) WithTrustedSource() *Verifier {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.trustedSource = true
+	return v
+}
+
+// WithCompromisedKeysAllowed configures the verifier to accept documents signed with
+// a key that is known to be compromised. See Reader.AllowCompromisedKeys.
+func (v *Verifier) WithCompromisedKeysAllowed() *Verifier {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.allowCompromisedKeys = true
 	return v
 }
 

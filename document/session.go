@@ -4,6 +4,8 @@ import (
 	"encoding/asn1"
 	"encoding/json"
 	"fmt"
+
+	"github.com/gmrtd/gmrtd/compromisedkeys"
 )
 
 // Session records the outcome of each step of a document read or offline verification: an
@@ -361,11 +363,16 @@ func (cas ChipAuthStatus) String() string {
 // PassiveAuthResult is the outcome of Passive Authentication. When Success is true, Sod
 // and CardSec hold the certificate chains that verified EF.SOD and EF.CardSecurity, and
 // CardSec is nil if EF.CardSecurity was not present. When Success is false they may be
-// set but empty.
+// set but empty, or hold a chain that verified before a later check failed.
 type PassiveAuthResult struct {
 	Success bool         `json:"success"`
 	Sod     *PassiveAuth `json:"sod,omitempty"`
 	CardSec *PassiveAuth `json:"cardSec,omitempty"`
+
+	// CompromisedKeyCheck is the check of the verified chains for keys that are known to be
+	// compromised, or nil if no chain verified. Such a key makes Success false, unless the
+	// caller chose to allow it.
+	CompromisedKeyCheck *compromisedkeys.Result `json:"compromisedKeyCheck,omitempty"`
 }
 
 // PassiveAuth holds the certificate chain returned when verifying a signed object, one
