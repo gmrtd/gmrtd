@@ -100,6 +100,8 @@ func TestCheck(t *testing.T) {
 			compromisedkeys.STATUS_POSSIBLE_MATCH, compromisedkeys.MATCHED_BY_COUNTRY_AND_SERIAL, true},
 		{"listed serial number in another country", testsigner.Options{Issuer: testsigner.Name(t, "UT", "CSCA"), Serial: serialNumber(t, listedSerial), PublicKey: strong},
 			compromisedkeys.STATUS_NOT_LISTED, "", false},
+		{"unreadable issuer name", testsigner.Options{Issuer: []byte{0x30, 0x03, 0x02, 0x01, 0x01}, Serial: serialNumber(t, listedSerial), PublicKey: strong},
+			compromisedkeys.STATUS_NOT_LISTED, "", false},
 		{"listed issuer, another serial number", testsigner.Options{Issuer: listedIssuer, Serial: big.NewInt(7), PublicKey: strong},
 			compromisedkeys.STATUS_NOT_LISTED, "", false},
 	}

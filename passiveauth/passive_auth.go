@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 
 	"github.com/gmrtd/gmrtd/cms"
@@ -53,56 +52,14 @@ func PassiveAuthWithConfig(doc *document.Document, trustedCerts cms.CertPool, co
 		return result, fmt.Errorf("[PassiveAuth] Cannot perform Passive-Auth as unable to locate any CSCA Certificates for the MRZ Country")
 	}
 
-	cmsConfig := cms.NewDefaultCMSConfig()
-	cmsConfig.RequireDocumentSigner = true
-
-	/*
-	* verify EF.SOD (mandatory)
-	 */
-	if doc.Mf.Lds1.Sod == nil {
-		return result, fmt.Errorf("[PassiveAuth] mandatory file EF.SOD is missing")
-	} else {
-		// validate that any data-groups that are covered by SoD proection have valid hashes
-		if err = validateDgHashes(*doc); err != nil {
-			return result, fmt.Errorf("[PassiveAuth] validateDgHashes error: %w", err)
-		}
-
-		result.Sod = &document.PassiveAuth{}
-		result.Sod.CertChain, err = doc.Mf.Lds1.Sod.SD.VerifyWithConfig(cmsConfig, countryCscaCertPool)
-		if err != nil {
-			return result, fmt.Errorf("[PassiveAuth] unable to verify SignedData (SOD): %w", err)
-		}
-
-		slog.Debug("PassiveAuth", "certChain(SOD)-cnt", len(result.Sod.CertChain))
-
-		// also done before CardSecurity, so that a match is reported even if that fails
-		if err = checkCompromisedKeys(result); err != nil {
-			return result, fmt.Errorf("[PassiveAuth] %w", err)
-		}
+	// checked even if EF.CardSecurity does not verify, so that a match for EF.SOD is reported
+	verifyErr := verifySignedObjects(doc, countryCscaCertPool, result)
+	compromisedErr := checkCompromisedKeys(result, config)
+	if verifyErr != nil {
+		return result, fmt.Errorf("[PassiveAuth] %w", verifyErr)
 	}
-
-	/*
-	* verify CardSecurity (if present)
-	 */
-	if doc.Mf.CardSecurity != nil {
-		result.CardSec = &document.PassiveAuth{}
-		result.CardSec.CertChain, err = doc.Mf.CardSecurity.SD.VerifyWithConfig(cmsConfig, countryCscaCertPool)
-		if err != nil {
-			return result, fmt.Errorf("[PassiveAuth] unable to verify SignedData (CardSecurity): %w", err)
-		}
-
-		slog.Debug("PassiveAuth", "certChain(CardSecurity)-cnt", len(result.CardSec.CertChain))
-
-		if err = checkCompromisedKeys(result); err != nil {
-			return result, fmt.Errorf("[PassiveAuth] %w", err)
-		}
-	}
-
-	if result.CompromisedKeyCheck.Status == compromisedkeys.STATUS_COMPROMISED {
-		slog.Warn("PassiveAuth: signing certificate has a compromised key", "allowed", config.AllowCompromisedKeys)
-		if !config.AllowCompromisedKeys {
-			return result, fmt.Errorf("[PassiveAuth] %w", ErrCertificateCompromised)
-		}
+	if compromisedErr != nil {
+		return result, fmt.Errorf("[PassiveAuth] %w", compromisedErr)
 	}
 
 	// update result to indicate success
@@ -111,23 +68,80 @@ func PassiveAuthWithConfig(doc *document.Document, trustedCerts cms.CertPool, co
 	return result, nil
 }
 
-// checkCompromisedKeys checks every certificate in the chains verified so far.
-func checkCompromisedKeys(result *document.PassiveAuthResult) error {
+// verifySignedObjects verifies EF.SOD and the data groups it covers, then EF.CardSecurity,
+// and records their certificate chains in result.
+func verifySignedObjects(doc *document.Document, countryCscaCertPool cms.CertPool, result *document.PassiveAuthResult) (err error) {
+	cmsConfig := cms.NewDefaultCMSConfig()
+	cmsConfig.RequireDocumentSigner = true
+
+	/*
+	* verify EF.SOD (mandatory)
+	 */
+	if doc.Mf.Lds1.Sod == nil {
+		return fmt.Errorf("mandatory file EF.SOD is missing")
+	}
+
+	// validate that any data-groups that are covered by SoD proection have valid hashes
+	if err = validateDgHashes(*doc); err != nil {
+		return fmt.Errorf("validateDgHashes error: %w", err)
+	}
+
+	result.Sod = &document.PassiveAuth{}
+	result.Sod.CertChain, err = doc.Mf.Lds1.Sod.SD.VerifyWithConfig(cmsConfig, countryCscaCertPool)
+	if err != nil {
+		return fmt.Errorf("unable to verify SignedData (SOD): %w", err)
+	}
+
+	slog.Debug("PassiveAuth", "certChain(SOD)-cnt", len(result.Sod.CertChain))
+
+	/*
+	* verify CardSecurity (if present)
+	 */
+	if doc.Mf.CardSecurity == nil {
+		return nil
+	}
+
+	result.CardSec = &document.PassiveAuth{}
+	result.CardSec.CertChain, err = doc.Mf.CardSecurity.SD.VerifyWithConfig(cmsConfig, countryCscaCertPool)
+	if err != nil {
+		return fmt.Errorf("unable to verify SignedData (CardSecurity): %w", err)
+	}
+
+	slog.Debug("PassiveAuth", "certChain(CardSecurity)-cnt", len(result.CardSec.CertChain))
+
+	return nil
+}
+
+// checkCompromisedKeys checks every certificate in the chains that verified, and records the
+// outcome in result. A compromised key is an error unless config allows it.
+func checkCompromisedKeys(result *document.PassiveAuthResult, config Config) error {
+	var certs [][]byte
+	for _, verified := range []*document.PassiveAuth{result.Sod, result.CardSec} {
+		if verified != nil {
+			certs = append(certs, verified.CertChain...)
+		}
+	}
+	if len(certs) == 0 {
+		return nil
+	}
+
 	list, err := compromisedkeys.Default()
 	if err != nil {
 		return fmt.Errorf("[checkCompromisedKeys] %w", err)
 	}
-
-	certs := slices.Clone(result.Sod.CertChain)
-	if result.CardSec != nil {
-		certs = append(certs, result.CardSec.CertChain...)
-	}
-
 	result.CompromisedKeyCheck, err = list.Check(certs)
 	if err != nil {
 		return fmt.Errorf("[checkCompromisedKeys] %w", err)
 	}
-	return nil
+
+	if result.CompromisedKeyCheck.Status != compromisedkeys.STATUS_COMPROMISED {
+		return nil
+	}
+	slog.Warn("PassiveAuth: signing certificate has a compromised key", "allowed", config.AllowCompromisedKeys)
+	if config.AllowCompromisedKeys {
+		return nil
+	}
+	return ErrCertificateCompromised
 }
 
 // validates the DG hashes against the hashes in SoD

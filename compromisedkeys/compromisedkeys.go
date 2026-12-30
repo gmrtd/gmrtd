@@ -155,9 +155,6 @@ func (list *List) match(cert *cms.Certificate) *Match {
 }
 
 func (list *List) matchSerial(cert *cms.Certificate) (*Entry, MatchedBy) {
-	if cert.TbsCertificate.SerialNumber == nil {
-		return nil, ""
-	}
 	candidates := list.bySerial[cert.TbsCertificate.SerialNumber.String()]
 	if len(candidates) == 0 {
 		return nil, ""

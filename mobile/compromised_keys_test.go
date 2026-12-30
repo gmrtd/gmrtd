@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"math/big"
+	"strings"
 	"testing"
 
 	"github.com/gmrtd/gmrtd/cms"
@@ -69,5 +70,12 @@ func checkPassiveAuthSuccess(t *testing.T, step string, docEx *document.Document
 	result := docEx.Session.PassiveAuthResult
 	if result == nil || result.Success != want || result.CompromisedKeyCheck == nil {
 		t.Errorf("%s: unexpected Passive Authentication result: %+v, %v", step, result, docEx.Session.PassiveAuthErr)
+	}
+}
+
+func TestVerifierInvalidAAChallenge(t *testing.T) {
+	v := &Verifier{aaChallenge: []byte{1}}
+	if doc, err := v.Verify(nil); err == nil || !strings.Contains(err.Error(), "WithAAChallenge error") {
+		t.Errorf("expected a challenge error, got %v, %v", doc, err)
 	}
 }

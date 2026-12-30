@@ -1,4 +1,5 @@
-# Test-only infrastructure: simulated chips used by other packages' tests. Its lines would
+# Test-only infrastructure: simulated chips and signers used by other packages' tests. Its lines would
 # otherwise count towards library coverage (CI measures with -coverpkg=./...).
 ignore:
   - "internal/testchip"
+  - "internal/testsigner"
