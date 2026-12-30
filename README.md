@@ -58,7 +58,7 @@ When EF.CardAccess is missing, gmrtd uses BAC, as ICAO 9303 specifies. EF.CardAc
 
 # 📦 Features
 - ✅ BAC (MRZ)
-- ✅ PACE-GM/CAM (MRZ and CAN)
+- ✅ PACE-GM/IM/CAM with ECDH (MRZ and CAN)
 - ✅ Secure messaging
 - ✅ LDS parsing (EF.COM, EF.SOD, DGs)
 - ✅ Passive Authentication (SOD verification)
@@ -68,7 +68,7 @@ When EF.CardAccess is missing, gmrtd uses BAC, as ICAO 9303 specifies. EF.CardAc
 
 # ⚠️ Limitations
 - ❌ Terminal Authentication (TA) not implemented
-- ❌ PACE-IM not implemented
+- ❌ PACE with DH (GM and IM) not implemented
 - ❌ No OCR or MRZ extraction
 - ❌ Personal data handling and storage are the responsibility of the caller
 

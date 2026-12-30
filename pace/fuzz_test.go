@@ -44,9 +44,9 @@ func FuzzVerifyEvidence(f *testing.F) {
 // FuzzDoPACE fuzzes a live PACE session with what a malicious or cloned chip controls before
 // secure messaging is established: EF.CardAccess (which selects the PACE algorithm and domain
 // parameters) and the R-APDUs for MSE:Set AT and the four GENERAL AUTHENTICATE steps (encrypted
-// nonce, mapping, key agreement, and mutual authentication including the CAM ECAD). The seed is
-// the recorded DE PACE-CAM session; the EF.CardSecurity reads that follow are served from that
-// recording, so an unmodified seed completes PACE-CAM.
+// nonce, mapping, key agreement, and mutual authentication including the CAM ECAD). The first
+// seed is the recorded DE PACE-CAM session; the EF.CardSecurity reads that follow are served
+// from that recording, so unmodified it completes PACE-CAM. The last two seeds are for PACE-IM.
 func FuzzDoPACE(f *testing.F) {
 	var rsp [5][]byte
 	for i := range rsp {
@@ -56,6 +56,12 @@ func FuzzDoPACE(f *testing.F) {
 	f.Add(deCamCardAccessBytes, rsp[0], rsp[1], rsp[2], rsp[3], rsp[4])
 	f.Add(deCamCardAccessBytes, utils.HexToBytes("6A80"), rsp[1], rsp[2], rsp[3], rsp[4])
 	f.Add(deCamCardAccessBytes, rsp[0], rsp[1], rsp[2], rsp[3], utils.HexToBytes("7C0A86083ABB9674BCE93C089000")) // GM-style response, no ECAD
+
+	// ECDH-IM-AES-128: the first seed completes PACE, the second is refused at the chip's token
+	imNonceRsp, imMapRsp := utils.HexToBytes(icaoImSession[1][1]), utils.HexToBytes(icaoImSession[2][1])
+	imKaRsp := utils.HexToBytes(icaoImSession[3][1])
+	f.Add(icaoImCardAccessBytes, rsp[0], imNonceRsp, imMapRsp, imKaRsp, utils.HexToBytes("7C0A86088E1333CE6D01025F9000"))
+	f.Add(icaoImCardAccessBytes, rsp[0], imNonceRsp, imMapRsp, imKaRsp, utils.HexToBytes(icaoImSession[4][1]))
 
 	f.Fuzz(func(t *testing.T, cardAccessBytes, mseRsp, nonceRsp, mapRsp, kaRsp, mutualAuthRsp []byte) {
 		cardAccess, err := document.NewCardAccess(cardAccessBytes)

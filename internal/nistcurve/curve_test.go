@@ -146,6 +146,19 @@ func TestOperationsRejectInvalidPoints(t *testing.T) {
 	}
 }
 
+// TestA checks a by the curve equation at the base point: y² = x³ + ax + b.
+func TestA(t *testing.T) {
+	for _, tc := range allCurves() {
+		params := tc.curve.Elliptic().Params()
+		rhs := new(big.Int).Mul(params.Gx, params.Gx)
+		rhs.Add(rhs, tc.curve.A()).Mul(rhs, params.Gx).Add(rhs, params.B).Mod(rhs, params.P)
+		lhs := new(big.Int).Mul(params.Gy, params.Gy)
+		if lhs.Mod(lhs, params.P).Cmp(rhs) != 0 {
+			t.Errorf("%s: base point does not satisfy the curve equation with a = %X", tc.name, tc.curve.A())
+		}
+	}
+}
+
 func TestAdd(t *testing.T) {
 	a, b := big.NewInt(0x1F2E3D4C5B6A7988), big.NewInt(0x0123456789ABCDEF)
 

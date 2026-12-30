@@ -394,9 +394,9 @@ func TestSelectPaceConfigUnsupportedLocally(t *testing.T) {
 			local:           false,
 		},
 		{
-			// ECDH-IM-AES-128 / brainpoolP256r1: PACE-IM is not implemented
-			name:            "PACE-IM only",
-			cardAccessBytes: utils.HexToBytes("31143012060A04007F0007020204040202010202010D"),
+			// DH-IM-AES-128 / 2048-bit MODP group: PACE-IM is only implemented for ECDH
+			name:            "PACE-IM (DH) only",
+			cardAccessBytes: utils.HexToBytes("31143012060A04007F00070202040302020102020101"),
 			local:           true,
 		},
 		{
@@ -1141,6 +1141,7 @@ func newDeCamPace(tb testing.TB, transceiver iso7816.Transceiver, cardAccess *do
 
 	pace := NewPace(iso7816.NewNfcSession(transceiver), &doc, pass)
 	pace.keyGeneratorEc = fixedKeys(keyGenEc)
+	pace.randomBytes = func(length int) []byte { return make([]byte, length) }
 
 	return pace, &doc
 }
@@ -2001,25 +2002,6 @@ func TestMapNonceGmEcDhSamePublicKeys(t *testing.T) {
 
 // ---- DoPACE ----
 
-// TestDoPace_IM verifies that a PACE-IM-only chip is rejected at selection as unsupported
-// locally, before any PACE command is sent.
-func TestDoPace_IM(t *testing.T) {
-	var doc document.Document
-	var err error
-	doc.Mf.CardAccess, err = document.NewCardAccess(utils.HexToBytes("31143012060A04007F0007020204040202010202010D"))
-	if err != nil {
-		t.Fatalf("NewCardAccess error: %s", err)
-	}
-
-	// no request/response pairs: any APDU sent would fail with an error not wrapping ErrPACEUnsupportedLocally
-	nfc := iso7816.NewNfcSession(new(iso7816.MockTransceiver))
-
-	_, _, err = NewPace(nfc, &doc, password.NewPasswordCan("123456")).DoPACE()
-	if !errors.Is(err, ErrPACEUnsupportedLocally) {
-		t.Fatalf("expected ErrPACEUnsupportedLocally, got %v", err)
-	}
-}
-
 // TestDoPace_GM_MappingError verifies that a failure in the mapping step (after MSE:Set AT and
 // GetNonce succeed) is returned as a DoPACE error rather than a successful result.
 func TestDoPace_GM_MappingError(t *testing.T) {
@@ -2070,16 +2052,11 @@ func TestDoPace_GM_MappingError(t *testing.T) {
 }
 
 func TestDoMappingUnsupportedMapping(t *testing.T) {
-	imConfig, err := paceConfigGetByOID(oid.OidPaceEcdhImAesCbcCmac128)
-	if err != nil {
-		t.Fatalf("paceConfigGetByOID error: %s", err)
-	}
-
 	// no request/response pairs: the mapping must be rejected before any APDU is sent
 	pace := NewPace(iso7816.NewNfcSession(new(iso7816.MockTransceiver)), &document.Document{}, password.NewPasswordCan("123456"))
 
-	if _, err = pace.doMapping(imConfig, nil, nil); err == nil {
-		t.Fatalf("expected error for unsupported PACE mapping (IM)")
+	if _, err := pace.doMapping(&PaceConfig{mapping: CAM + 1}, nil, nil); err == nil {
+		t.Fatalf("expected error for unsupported PACE mapping")
 	}
 }
 
